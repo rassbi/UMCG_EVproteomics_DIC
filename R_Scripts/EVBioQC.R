@@ -22,7 +22,6 @@ missingNEG_df <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$Protein), 
 names(missingNEG_df) <- c("Gene_Name", "UniProt_ID")
 write.csv2(missingNEG_df, "EVplots/missingNEGMISEV.csv")
 
-
 # loading visualisation and manipulation packages
 library(tidyverse)
 library(pheatmap)
@@ -34,7 +33,7 @@ library(naniar)
 # calculate marker/proteome detection % and determine cutoff
 # calculate positive/negative marker ratio and determine cutoff (50%)
 
-
+df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
 data <- df
 data$Protein <- NULL #removing proteinID (for plotting interested in gene names for easy identification)
 rownames(data) <- make.unique(as.character(data$Gene))  # geneID embedding in rownames
@@ -110,7 +109,6 @@ DFpoor_ratio <- cbind(poor_ratio, Reason)
 DFpoor_ratio <- as_data_frame(DFpoor_ratio)
 colnames(DFpoor_ratio)[1] <- "Sample_ID"
 
-
 combined_df <- full_join(DFfailed_low_detection,DFpoor_ratio, by = "Sample_ID") %>%
   mutate(
     # Combine the reasons, handling NAs so they don't turn into "NA & Low Detection"
@@ -128,7 +126,6 @@ failed_samples <- unique(c(failed_low_detection, poor_ratio))
 
 # adding QC_status column to sample qc dataframe
 qc_metrics$QC_Status <- ifelse(qc_metrics$Sample %in% failed_samples, "FAILED", "PASS")
-
 cat("\n=== QC Results ===\n")
 cat("Failed samples:", length(failed_samples), "/", nrow(qc_metrics), "\n")
 cat("Pass rate:", round((1 - length(failed_samples)/nrow(qc_metrics)) * 100, 1), "%\n\n")
@@ -148,7 +145,7 @@ detection_matrix_num <- detection_matrix * 1
 # annotating marker information 
 marker_annotation <- data.frame(
   EVType = c(rep("Positive", length(positive_present)),
-           rep("Negative", length(negative_present))),
+             rep("Negative", length(negative_present))),
   row.names = all_markers
 )
 # annotating sample information
@@ -163,8 +160,11 @@ ann_colors <- list(
   QC_Status = c(FAILED = "#D32F2F", PASS = "#388E3C")
 )
 # seperating passed and failed samples
-ordered_samples <- order(sample_annotation$QC_Status, decreasing = TRUE)
-
+ordered_samples <- order(
+  sample_annotation$QC_Status, 
+  sample_annotation$Detection_Rate, 
+  decreasing = TRUE
+)
 # heatmap of detection (black = detected, white = missing)
 pheatmap(
   detection_matrix_num[, ordered_samples],
@@ -198,13 +198,19 @@ impute_half_min <- function(data) {
 }
 
 
+
+
 marker_data_viz <- impute_half_min(marker_data)          
 marker_data_viz_scaled <- t(scale(t(marker_data_viz)))
+data_viz <- impute_half_min(data)          
+data_viz_scaled <- t(scale(t(data_viz)))
+
+# Create row position bins
+n_rows <- nrow(data_viz_scaled)
 
 # create imputed intensity heatmap OG
 pheatmap(
-  marker_data_viz_scaled,
-  annotation_row = marker_annotation,
+  marker_data_viz_scaled[, ordered_samples],
   annotation_col = sample_annotation,
   annotation_colors = ann_colors,
   cluster_rows = FALSE,
@@ -212,7 +218,7 @@ pheatmap(
   show_colnames = FALSE,
   show_rownames = TRUE,
   fontsize_row = 8,
-  color = colorRampPalette(c("navy", "white", "firebrick3"))(100),
+  color = colorRampPalette(c("white", "navy", "firebrick3"))(100),
   main = "EV Marker Intensity",
   filename = "EVplots/ev_intensity_heatmap_imputed.png",
   width = 12,
@@ -234,27 +240,29 @@ impute_half_min <- function(data) {
   return(data_imp)
 }
 
-data_viz <- impute_half_min(data)          
-data_viz_scaled <- t(scale(t(data_viz)))
+
+row_labels <- rep("", n_rows)
+tick_interval <- 250
+tick_positions <- seq(1, n_rows, by = tick_interval)
+row_labels[tick_positions] <- tick_positions
+
 pheatmap(
   data_viz_scaled[, ordered_samples],
-  annotation_row = marker_annotation,
   annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
   gaps_col = sum(sample_annotation$QC_Status == "PASS"),
   annotation_colors = ann_colors,
   cluster_rows = FALSE,
   cluster_cols = FALSE,
-  clustering_distance_cols = "euclidean",
-  color = colorRampPalette(c("navy", "white", "firebrick3"))(100),
+  color = colorRampPalette(c("white", "navy", "firebrick3"))(100),
   show_colnames = FALSE,
-  show_rownames = FALSE,
-  fontsize_row = 8,
-  main = "EV Marker Detection Pattern (Black = Detected)",
+  show_rownames = TRUE,
+  labels_row = row_labels,
+  fontsize_row = 6,
+  main = "Full Proteome Intensity Heatmap (Imputed)",
   filename = "EVPlots/fulldata_intensity_heatmap_imputed.png",
   width = 12,
   height = 8
 )
-
 
 
 # Plot 1: full protein detection rates
@@ -281,7 +289,7 @@ comparison <- data.frame(
   Full_Protein_Detection = qc_metrics$Total_Detection,
   EV_Marker_Detection = qc_metrics$Marker_Detection,
   QC_Status = qc_metrics$QC_Status
-  )
+)
 # ordering the dataframe
 comparison <- comparison[order(comparison$EV_Marker_Detection), ]
 comparison$Sample <- factor(comparison$Sample, levels = comparison$Sample)
@@ -360,35 +368,6 @@ ggsave("EVplots/ev_vs_full_detection.png", p4, width = 8, height = 6)
 
 write.csv2(comparison, "EVplots/qc_comparison_full_vs_markers.csv", row.names = FALSE)
 
-# Plot 5: Missing data pattern by sample
-missing_by_sample <- data.frame(
-  Sample = colnames(marker_data),
-  Positive_Missing = colSums(is.na(marker_data[positive_present, ])),
-  Negative_Missing = colSums(is.na(marker_data[negative_present, ])),
-  QC_Status = qc_metrics$QC_Status
-)
-
-missing_long <- missing_by_sample %>%
-  pivot_longer(cols = c(Positive_Missing, Negative_Missing),
-               names_to = "Marker_Type",
-               values_to = "Missing_Count")
-
-p5 <- ggplot(missing_long, aes(x = Sample, y = Missing_Count, fill = Marker_Type)) +
-  geom_bar(stat = "identity", position = "dodge") +
-  facet_wrap(~QC_Status, scales = "free_x") +
-  theme_minimal() +
-  theme(axis.text.x = element_blank()) +
-  scale_fill_manual(values = c(Positive_Missing = "#FFA726", 
-                               Negative_Missing = "#42A5F5")) +
-  labs(
-    title = "Missing Value Patterns in Failed vs Passed Samples",
-    x = "Samples",
-    y = "Number of Missing Markers",
-    fill = "Marker Type"
-  )
-
-ggsave("EVplots/missing_patterns_by_qc.png", p5, width = 10, height = 6)
-
 length(failed_samples)
 print(failed_samples)
 
@@ -404,4 +383,3 @@ sum(is.na(DATA_BioQC))
 
 # See the percentage of missing data
 mean(is.na(DATA_BioQC)) * 100
-

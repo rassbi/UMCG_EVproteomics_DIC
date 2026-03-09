@@ -1,3 +1,4 @@
+library(tidyverse)
 df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
 head(df)
 df$X <- NULL  # Removing "X" prefix from dataframe (due to Sample ID columns and rows starting with numbers)
@@ -24,4 +25,4 @@ sum(is.na(df))
 # See the percentage of missing data
 mean(is.na(df)) * 100
 
-
+dasd
