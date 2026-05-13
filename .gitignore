@@ -1,6 +1,54 @@
-.Rproj.user
+# =============================================================================
+# .gitignore for UMCG_RPCLS_PROT
+# =============================================================================
+# Strategy: block future commits of generated outputs, large local data,
+# and editor cruft. Existing committed binaries are left in history per
+# decision (no history rewrite).
+#
+# To check whether a file would be ignored: `git check-ignore -v <path>`.
+# =============================================================================
+
+# ----- R / RStudio session state --------------------------------------------
+.Rproj.user/
 .Rhistory
 .RData
+.RDataTmp
 .Ruserdata
-Untitled.R
+
+# ----- Editor / OS cruft -----------------------------------------------------
 .DS_Store
+Untitled.R
+Untitled*.R
+*~
+*.swp
+*.swo
+
+# ----- Excel lock files (the "~$" prefix when a workbook is open) -----------
+~$*
+~$*.xlsx
+~$*.xls
+~$*.xlsm
+
+# ----- Generated output folders (scripts write here) ------------------------
+# These are recreated on every run; no need to commit them.
+PlotsProDA/
+EVplots/
+TechQC/
+GO_Results/
+DetectionAnalysis/
+TestTechQC/
+TestImputed/
+TestPlots/
+missingness_mechanism/
+noNorm_intensityplots/
+output_test/
+output_testMedian/
+output_testTECH/
+
+# ----- Large local-only files ------------------------------------------------
+*.RDS
+SeqKnn_*.tar.gz
+
+# ----- Working / scratch -----------------------------------------------------
+# Allow the cleanup plan doc to be tracked if explicitly added.
+# CLEANUP_PLAN.md   # uncomment to ignore
