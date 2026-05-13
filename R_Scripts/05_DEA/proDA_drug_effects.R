@@ -77,7 +77,7 @@ parsed$combined <- as.factor(paste(as.character(parsed$Condition), sep = "_", as
 sample_groups <- as.matrix(cbind(parsed$sampleID, as.character(parsed$combined)))
 headerssamples <- c("Samples", "Groups")
 colnames(sample_groups) <- headerssamples
-write.csv2(sample_groups, file = "COREDATA/SAMPLEDATA.csv")
+# CLEANUP: write.csv2(sample_groups, file = "COREDATA/SAMPLEDATA.csv")
 # modeling cell means average on combined column from parsed
 fit <- proDA(df_MN, design = ~ 0 + combined, col_data = parsed)
 
@@ -245,7 +245,7 @@ sig_comp2 <- drugBACB_comps %>% filter(adj_pval < 0.05) %>%
   dplyr::select(name, diff, adj_pval, comparison) %>%
   arrange(comparison, adj_pval)
 
-ggsave(plot = volDRUGBACB, filename = "PlotsProDA/Volcano_Drugs_vs_BACB.png")
-ggsave(plot = volDRUGBA, filename = "PlotsProDA/Volcano_Drugs_vs_BA.png")
-ggsave(plot = volBA_BADRUG, filename = "PlotsProDA/Volcano_BA_vsBADRUG.png")
-ggsave(plot = volBACB_BACBDRUG, filename = "PlotsProDA/Volcano_BACB_vsBACBDRUG.png")
+# CLEANUP: ggsave(plot = volDRUGBACB, filename = "PlotsProDA/Volcano_Drugs_vs_BACB.png")
+# CLEANUP: ggsave(plot = volDRUGBA, filename = "PlotsProDA/Volcano_Drugs_vs_BA.png")
+# CLEANUP: ggsave(plot = volBA_BADRUG, filename = "PlotsProDA/Volcano_BA_vsBADRUG.png")
+# CLEANUP: ggsave(plot = volBACB_BACBDRUG, filename = "PlotsProDA/Volcano_BACB_vsBACBDRUG.png")

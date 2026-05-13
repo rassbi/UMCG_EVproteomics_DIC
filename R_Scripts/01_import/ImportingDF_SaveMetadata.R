@@ -18,7 +18,7 @@ metadata <- data.frame(SampleID = samplenames) %>%
            sep = "_", 
            remove = FALSE) # Keep the original ID as first column
 
-write_csv2(metadata, "COREDATA/metadataPROT.csv") # Saving metadata file
+# CLEANUP: write_csv2(metadata, "COREDATA/metadataPROT.csv") # Saving metadata file
 
 sum(is.na(df))
 

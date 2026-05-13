@@ -3,7 +3,7 @@ library(RColorBrewer)
 library(pheatmap)
 
 output_dir <- "TechQC"
-dir.create(output_dir, showWarnings = FALSE)
+# CLEANUP: dir.create(output_dir, showWarnings = FALSE)
 
 # =============================================================================
 # 1. Find SampleID column and parse metadata
@@ -132,10 +132,10 @@ run_twothirds <- function(df, label) {
   genes_fail <- pass_wide$gene[!pass_wide$passes_any]
   
   sfx <- tolower(label)
-  write.csv(pass_wide, file.path(output_dir, paste0("twothirds_rule_", sfx, ".csv")), row.names = FALSE)
-  write.csv(detail_df, file.path(output_dir, paste0("twothirds_detail_", sfx, ".csv")), row.names = FALSE)
-  writeLines(genes_pass, file.path(output_dir, paste0("genes_pass_twothirds_", sfx, ".txt")))
-  writeLines(genes_fail, file.path(output_dir, paste0("genes_fail_twothirds_", sfx, ".txt")))
+  # CLEANUP: write.csv(pass_wide, file.path(output_dir, paste0("twothirds_rule_", sfx, ".csv")), row.names = FALSE)
+  # CLEANUP: write.csv(detail_df, file.path(output_dir, paste0("twothirds_detail_", sfx, ".csv")), row.names = FALSE)
+  # CLEANUP: writeLines(genes_pass, file.path(output_dir, paste0("genes_pass_twothirds_", sfx, ".txt")))
+  # CLEANUP: writeLines(genes_fail, file.path(output_dir, paste0("genes_fail_twothirds_", sfx, ".txt")))
   
   list(pass_wide = pass_wide, detail = detail_df, genes_pass = genes_pass, genes_fail = genes_fail)
 }
@@ -175,11 +175,11 @@ for (label_name in c("Original", "BioQC")) {
 # =============================================================================
 
 BTQC_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% proteins_pass, ]
-write.csv2(BTQC_DATA, "COREDATA/BioTechQC_Dataframe.csv")
+# CLEANUP: write.csv2(BTQC_DATA, "COREDATA/BioTechQC_Dataframe.csv")
 cat(sprintf("\nNA rate TechQC from OG: %.1f%%\n", mean(is.na(BTQC_DATA)) * 100))
 
 BQCT_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% QCproteins_pass, ]
-write.csv2(BQCT_DATA, "COREDATA/BioTechQC_Dataframe.csv")
+# CLEANUP: write.csv2(BQCT_DATA, "COREDATA/BioTechQC_Dataframe.csv")
 cat(sprintf("NA rate TechQC from BioQC: %.1f%%\n", mean(is.na(BQCT_DATA)) * 100))
 
 only_qc_pass <- setdiff(QCproteins_pass, proteins_pass)

@@ -72,8 +72,8 @@ p_pca_tech  <- plot_pca("Technician", "PCA - Technician")
 p_pca_rat   <- plot_pca("Rat",        "PCA - Rat")
 
 pca_panel <- (p_pca_class | p_pca_cond) / (p_pca_drug | p_pca_tech)
-ggsave("PlotsProDA/PCA_panel_imputed.png", pca_panel, width = 12, height = 9, dpi = 300)
-ggsave("PlotsProDA/PCA_byRat_imputed.png", p_pca_rat, width = 7, height = 6, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/PCA_panel_imputed.png", pca_panel, width = 12, height = 9, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/PCA_byRat_imputed.png", p_pca_rat, width = 7, height = 6, dpi = 300)
 print(pca_panel)
 # Scree plot - how many PCs explain meaningful variance?
 scree_df <- data.frame(PC = seq_along(pc_var), Variance = pc_var)
@@ -83,7 +83,7 @@ p_scree <- ggplot(scree_df[1:15, ], aes(x = PC, y = Variance)) +
   labs(x = "Principal Component", y = "% Variance explained",
        title = "Scree plot - first 15 PCs") +
   theme_minimal()
-ggsave("PlotsProDA/PCA_scree.png", p_scree, width = 8, height = 5, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/PCA_scree.png", p_scree, width = 8, height = 5, dpi = 300)
 print(p_scree)
 # =============================================================================
 # 3. Variance Partition Analysis (VPA)
@@ -124,15 +124,15 @@ vp_summary <- as.data.frame(vp) %>%
 
 cat("\n=== Variance Partition Summary (% per protein, median) ===\n")
 print(vp_summary)
-write.csv2(vp_summary, "PlotsProDA/VPA_summary.csv", row.names = FALSE)
-write.csv2(as.data.frame(vp) %>% rownames_to_column("Protein"),
-           "PlotsProDA/VPA_per_protein.csv", row.names = FALSE)
+# CLEANUP: write.csv2(vp_summary, "PlotsProDA/VPA_summary.csv", row.names = FALSE)
+# CLEANUP: write.csv2(as.data.frame(vp) %>% rownames_to_column("Protein"),
+           # CLEANUP: "PlotsProDA/VPA_per_protein.csv", row.names = FALSE)
 
 # Violin plot - per-protein variance attribution distributions
 p_vpa <- plotVarPart(vp) +
   ggtitle("Variance partition across all proteins") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1))
-ggsave("PlotsProDA/VPA_violin.png", p_vpa, width = 8, height = 6, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/VPA_violin.png", p_vpa, width = 8, height = 6, dpi = 300)
 print(p_vpa)
 # Top proteins for each factor - hypothesis-generating, sometimes useful
 top_per_factor <- lapply(colnames(vp), function(fac) {
@@ -142,6 +142,6 @@ top_per_factor <- lapply(colnames(vp), function(fac) {
     Variance = vp[, fac]
   ) %>% arrange(desc(Variance)) %>% head(20)
 }) %>% bind_rows()
-write.csv2(top_per_factor, "PlotsProDA/VPA_top20_per_factor.csv", row.names = FALSE)
+# CLEANUP: write.csv2(top_per_factor, "PlotsProDA/VPA_top20_per_factor.csv", row.names = FALSE)
 head(top_per_factor)
 cat("\nVPA + PCA complete. Outputs in PlotsProDA/\n")

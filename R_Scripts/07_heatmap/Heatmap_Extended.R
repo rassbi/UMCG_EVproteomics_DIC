@@ -174,14 +174,14 @@ draw(ht,
 
 # saving as png
 set.seed(42)
-png("PlotsProDA/Heatmap_SigProt_Combined.png", width = 12, height = 10, units = "in", res = 300)
+# CLEANUP: png("PlotsProDA/Heatmap_SigProt_Combined.png", width = 12, height = 10, units = "in", res = 300)
 grid::grid.newpage()
 draw(ht,
      column_title = "Expression Patterns of Significant Proteins",
      column_title_gp = gpar(fontsize = 14, fontface = "bold"),
      merge_legend = TRUE,
      newpage = FALSE)
-dev.off()
+# CLEANUP: dev.off()
 
 # extracting clusters for downstream GO analysis
 set.seed(42)
@@ -203,4 +203,4 @@ cluster_table <- bind_rows(cluster_list) %>%
   ) %>%
   arrange(Cluster, Protein) # combine cluster lists, joins with proDA source, sorts by cluster then protein 
 
-write.csv(cluster_table, "PlotsProDA/Heatmap_Combined_Clusters.csv", row.names = FALSE)
+# CLEANUP: write.csv(cluster_table, "PlotsProDA/Heatmap_Combined_Clusters.csv", row.names = FALSE)

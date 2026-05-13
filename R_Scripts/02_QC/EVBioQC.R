@@ -1,30 +1,30 @@
 ## positive markers from MISEV (cat 1-2)
-dir.create("EVplots")
+# CLEANUP: dir.create("EVplots")
 df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
 df$X <- NULL  # Removing "X" prefix from dataframe (due to Sample ID columns and rows starting with numbers)
 colnames(df) <- sub("^X", "", colnames(df))
 
 POSev_list <- read.csv2("COREDATA/Rat_PosMISEV_UniProt.csv") # identified MISEV markers 2023
 POSMISEV <- subset(df, df[,1] %in% POSev_list$UniProt_ID_Rat) # isolating only the sample intensity from those markers
-write.csv2(POSMISEV, "EVplots/POSmisev.csv")
+# CLEANUP: write.csv2(POSMISEV, "EVplots/POSmisev.csv")
 POSev_list 
 # identifying missing markers and get their info
 missingPOS_df <- POSev_list[!(POSev_list$UniProt_ID_Rat %in% POSMISEV$Protein), c("Original_Term", "UniProt_ID_Rat")]
 names(missingPOS_df) <- c("Gene_Name", "UniProt_ID")
-write.csv2(missingPOS_df, "EVplots/missingPOSMISEV.csv")
+# CLEANUP: write.csv2(missingPOS_df, "EVplots/missingPOSMISEV.csv")
 missingPOS_df
 
 ## negative markers from MISEV (cat 3-5)
 
 NEGev_list <- read.csv2("COREDATA/Rat_NegMISEV_UniProt.csv") # identified MISEV markers 2023
 NEGMISEV <- subset(df, df[,1] %in% NEGev_list$UniProt_ID_Rat) # isolating only the sample intensity from those markers
-write.csv2(NEGMISEV, "EVplots/NEGmisev.csv")
+# CLEANUP: write.csv2(NEGMISEV, "EVplots/NEGmisev.csv")
 
 
 # identify missing markers and get their info
 missingNEG_df <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$Protein), c("Original_Term", "UniProt_ID_Rat")]
 names(missingNEG_df) <- c("Gene_Name", "UniProt_ID")
-write.csv2(missingNEG_df, "EVplots/missingNEGMISEV.csv")
+# CLEANUP: write.csv2(missingNEG_df, "EVplots/missingNEGMISEV.csv")
 
 library(RColorBrewer)
 library(dplyr)
@@ -135,7 +135,7 @@ cat("Failed samples:", length(failed_samples), "/", nrow(qc_metrics), "\n")
 cat("Pass rate:", round((1 - length(failed_samples)/nrow(qc_metrics)) * 100, 1), "%\n\n")
 
 # Save QC metrics
-write.csv2(qc_metrics, "EVplots/ev_marker_qc_metrics.csv", row.names = FALSE)
+# CLEANUP: write.csv2(qc_metrics, "EVplots/ev_marker_qc_metrics.csv", row.names = FALSE)
 
 
 
@@ -297,7 +297,7 @@ p1 <- ggplot(qc_metrics, aes(x = reorder(Sample, Marker_Detection),
     fill = "QC Status"
   )
 
-ggsave("Evplots/detection_rates_by_sample.png", p1, width = 18, height = 6)
+# CLEANUP: ggsave("Evplots/detection_rates_by_sample.png", p1, width = 18, height = 6)
 
 # Making dataframe with all detection rate info (add negative and positive marker detection % ?)
 comparison <- data.frame(
@@ -341,7 +341,7 @@ p2 <- ggplot(comparison, aes(x = reorder(Sample, EV_Marker_Detection))) +
     fill = "QC Status"
   )
 
-ggsave("EVplots/detection_rates_marker_vs_protein.png", p2, width = 18, height = 6)
+# CLEANUP: ggsave("EVplots/detection_rates_marker_vs_protein.png", p2, width = 18, height = 6)
 
 # Plot 3: Positive vs Negative detection
 p3 <- ggplot(qc_metrics, aes(x = Negative_Detection, 
@@ -360,7 +360,7 @@ p3 <- ggplot(qc_metrics, aes(x = Negative_Detection,
     color = "QC Status"
   )
 
-ggsave("EVplots/positive_vs_negative_detection.png", p3, width = 8, height = 6)
+# CLEANUP: ggsave("EVplots/positive_vs_negative_detection.png", p3, width = 8, height = 6)
 
 # Plot 4: Full Protein Detection vs EV Marker Detection
 p4 <- ggplot(comparison, aes(x = EV_Marker_Detection, 
@@ -380,21 +380,21 @@ p4 <- ggplot(comparison, aes(x = EV_Marker_Detection,
     subtitle = "Checking if EV marker QC correlates with overall sample quality"
   )
 
-ggsave("EVplots/ev_vs_full_detection.png", p4, width = 8, height = 6)
+# CLEANUP: ggsave("EVplots/ev_vs_full_detection.png", p4, width = 8, height = 6)
 
-write.csv2(comparison, "EVplots/qc_comparison_full_vs_markers.csv", row.names = FALSE)
+# CLEANUP: write.csv2(comparison, "EVplots/qc_comparison_full_vs_markers.csv", row.names = FALSE)
 
 length(failed_samples)
 print(failed_samples)
 
 # Save filtered sample list
 good_samples <- qc_metrics$Sample[qc_metrics$QC_Status == "PASS"]
-write.csv2(data.frame(Sample = good_samples), "EVplots/samples_pass_qc.csv", row.names = FALSE)
-write.csv2(combined_df, "EVplots/samples_failed_qc.csv", row.names = FALSE)
+# CLEANUP: write.csv2(data.frame(Sample = good_samples), "EVplots/samples_pass_qc.csv", row.names = FALSE)
+# CLEANUP: write.csv2(combined_df, "EVplots/samples_failed_qc.csv", row.names = FALSE)
 
 # Save filtered dataset
 DATA_BioQC <- data[, good_samples]
-write.csv2(DATA_BioQC, "COREDATA/BioQC_DATAFRAME.csv")
+# CLEANUP: write.csv2(DATA_BioQC, "COREDATA/BioQC_DATAFRAME.csv")
 sum(is.na(DATA_BioQC))
 
 # See the percentage of missing data

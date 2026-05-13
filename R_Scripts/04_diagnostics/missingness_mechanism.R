@@ -4,7 +4,7 @@
 library(tidyverse)
 
 output_dir <- "missingness_mechanism"
-dir.create(output_dir, showWarnings = FALSE)
+# CLEANUP: dir.create(output_dir, showWarnings = FALSE)
 
 # ---- Build treatment metadata ------------------------------------------------
 sid_col <- colnames(metadata)[which.max(
@@ -76,8 +76,8 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
           axis.text.x = element_text(angle = angle, hjust = if (angle > 0) 1 else 0.5)) +
     scale_y_continuous(expand = expansion(mult = c(0, 0.15)))
   
-  ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_original.png")),
-         p, width = 10, height = 7, dpi = 200, bg = "white")
+  # CLEANUP: ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_original.png")),
+         # CLEANUP: p, width = 10, height = 7, dpi = 200, bg = "white")
 }
 
 # ---- TechQC dataset ----------------------------------------------------------
@@ -99,8 +99,8 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
           axis.text.x = element_text(angle = angle, hjust = if (angle > 0) 1 else 0.5)) +
     scale_y_continuous(expand = expansion(mult = c(0, 0.15)))
   
-  ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_techqc.png")),
-         p, width = 10, height = 7, dpi = 200, bg = "white")
+  # CLEANUP: ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_techqc.png")),
+         # CLEANUP: p, width = 10, height = 7, dpi = 200, bg = "white")
 }
 
 cat(sprintf("All plots saved to: %s/\n", output_dir))

@@ -107,11 +107,11 @@ summary_table <- data.frame(
   pct_cv_le_30 = c(pct_30, pct_30_trt)
 )
 
-write.csv(cv_df, "cv_per_protein.csv", row.names = FALSE)
-write.csv(summary_table, "cv_summary.csv", row.names = FALSE)
-ggsave("cv_distribution_hist_density.png", p_hist, width = 8, height = 5, dpi = 300)
-ggsave("cv_distribution_boxplot.png",       p_box,  width = 4, height = 5, dpi = 300)
-ggsave("cv_distribution_ecdf.png",          p_ecdf, width = 8, height = 5, dpi = 300)
+# CLEANUP: write.csv(cv_df, "cv_per_protein.csv", row.names = FALSE)
+# CLEANUP: write.csv(summary_table, "cv_summary.csv", row.names = FALSE)
+# CLEANUP: ggsave("cv_distribution_hist_density.png", p_hist, width = 8, height = 5, dpi = 300)
+# CLEANUP: ggsave("cv_distribution_boxplot.png",       p_box,  width = 4, height = 5, dpi = 300)
+# CLEANUP: ggsave("cv_distribution_ecdf.png",          p_ecdf, width = 8, height = 5, dpi = 300)
 
 p_hist
 p_box

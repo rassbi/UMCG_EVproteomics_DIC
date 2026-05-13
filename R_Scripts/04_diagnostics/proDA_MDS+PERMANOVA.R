@@ -55,8 +55,8 @@ p_mds_rat   <- plot_mds("Rat",        "MDS - Rat")
 mds_panel <- (p_mds_class | p_mds_cond) / (p_mds_drug | p_mds_tech)
 print(mds_panel)
 print(p_mds_rat)
-ggsave("PlotsProDA/MDS_panel.png", mds_panel, width = 12, height = 9, dpi = 300)
-ggsave("PlotsProDA/MDS_byRat.png", p_mds_rat, width = 7, height = 6, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/MDS_panel.png", mds_panel, width = 12, height = 9, dpi = 300)
+# CLEANUP: ggsave("PlotsProDA/MDS_byRat.png", p_mds_rat, width = 7, height = 6, dpi = 300)
 
 # 7. PERMANOVA - quantify how much variance each factor explains
 # Note: Technician dropped from full model due to perfect confound with Drug02.
@@ -93,7 +93,7 @@ permanova_summary <- bind_rows(
   as.data.frame(ad_full)  %>% rownames_to_column("term") %>% mutate(model = "Full marginal (no Tech)"),
   as.data.frame(ad_tech)  %>% rownames_to_column("term") %>% mutate(model = "Technician diagnostic")
 )
-write.csv2(permanova_summary, "PlotsProDA/PERMANOVA_summary.csv", row.names = FALSE)
+# CLEANUP: write.csv2(permanova_summary, "PlotsProDA/PERMANOVA_summary.csv", row.names = FALSE)
 
 
 parsed_mds <- parsed_mds %>%
