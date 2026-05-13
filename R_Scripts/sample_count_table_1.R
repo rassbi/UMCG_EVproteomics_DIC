@@ -21,7 +21,7 @@ qc_pass_file  <- "path/to/qc_passed_ids.txt"  # one sampleID per line
 metadata 
 
 # Set the column name that holds the sampleIDs
-sample_col <- "sampleID"  # <-- change if your column is named differently
+sample_col <- "SampleID"  # <-- change if your column is named differently
 
 # Read QC-passing sample IDs
 qc_passed <- good_samples

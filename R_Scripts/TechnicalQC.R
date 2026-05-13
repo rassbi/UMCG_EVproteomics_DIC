@@ -40,7 +40,7 @@ run_twothirds <- function(df, label) {
       if (n_grp == 0) next # if no samples for group then skip
       n_det <- rowSums(!is.na(mat[, samps, drop = FALSE])) # count values in rows after converting present -> 1 (counting protein detected in samples in group)
       detail[[paste(cond, grp)]] <- data.frame( # create dataframe named by pasting conditiong and group, contains columns with:
-        gene = genes, condition = cond, group = grp, # geneID, Condition and Group
+        gene = genes, condition = cond, group = as.character(grp), # geneID, Condition and Group
         n_in_group = n_grp, n_detected = n_det, # number of samples in group, number of proteins detected
         pct_detected = round(n_det / n_grp * 100, 2), # calculates percentage protein detected in group (detected/group size)
         passes = n_det >= ceiling(2/3 * n_grp), # determines what count must be to pass (2/3*n_grp) and outputs boolean values if n_det is is greater or equal to pass count
@@ -146,3 +146,56 @@ shared_pass  <- intersect(QCproteins_pass, proteins_pass)
 mat <- as.matrix(data)
 cat(sprintf("NA rate BioQC-only proteins: %.1f%%", sum(is.na(mat[only_qc_pass, ])) / length(mat[only_qc_pass, ]) * 100))
 cat(sprintf("NA rate shared proteins: %.1f%%", sum(is.na(mat[shared_pass, ]))  / length(mat[shared_pass, ])  * 100))
+
+
+YlGnBu_col <- colorRampPalette(brewer.pal(9, "YlGnBu"))(100)
+
+# Hal-min imputation for intensity heatmap (not relevant to QC)
+impute_half_min <- function(data) {
+  data_imp <- data
+  for (i in 1:nrow(data)) {
+    # Check if the entire row is NA to avoid the 'min' warning
+    if (all(is.na(data[i, ]))) {
+      next # Skip to the next row
+    }
+    
+    row_min <- min(data[i, ], na.rm = TRUE)
+    data_imp[i, is.na(data[i, ])] <- row_min / 2
+  }
+  return(data_imp)
+}
+
+# seperating passed and failed samples
+ordered_samples <- order(
+  sample_annotation$QC_Status, 
+  sample_annotation$Detection_Rate, 
+  decreasing = TRUE
+)
+
+df_techqc <- data[rownames(data) %in% proteins_pass, ]
+data_viz <- impute_half_min(df_techqc)          
+data_viz_scaled <- t(scale(t(data_viz)))
+# Create row position bins
+n_rows <- nrow(data_viz_scaled)
+row_labels <- rep("", n_rows)
+tick_interval <- 250
+tick_positions <- seq(1, n_rows, by = tick_interval)
+row_labels[tick_positions] <- tick_positions
+
+pheatmap(
+  data_viz_scaled[, ordered_samples],
+  annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
+  gaps_col = sum(sample_annotation$QC_Status == "PASS"),
+  annotation_colors = ann_colors,
+  cluster_rows = FALSE,
+  cluster_cols = FALSE,
+  color = YlGnBu_col,
+  show_colnames = FALSE,
+  show_rownames = TRUE,
+  labels_row = row_labels,
+  fontsize_row = 6,
+  main = "TechQC Intensity Heatmap (Imputed)",
+  filename = "EVplots/TechQC_intensity_heatmap_imputed.png",
+  width = 12,
+  height = 8
+)

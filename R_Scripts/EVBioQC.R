@@ -1,4 +1,8 @@
 ## positive markers from MISEV (cat 1-2)
+dir.create("EVplots")
+df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
+df$X <- NULL  # Removing "X" prefix from dataframe (due to Sample ID columns and rows starting with numbers)
+colnames(df) <- sub("^X", "", colnames(df))
 
 POSev_list <- read.csv2("COREDATA/Rat_PosMISEV_UniProt.csv") # identified MISEV markers 2023
 POSMISEV <- subset(df, df[,1] %in% POSev_list$UniProt_ID_Rat) # isolating only the sample intensity from those markers
@@ -22,7 +26,8 @@ missingNEG_df <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$Protein), 
 names(missingNEG_df) <- c("Gene_Name", "UniProt_ID")
 write.csv2(missingNEG_df, "EVplots/missingNEGMISEV.csv")
 
-# loading visualisation and manipulation packages
+library(RColorBrewer)
+library(dplyr)
 library(tidyverse)
 library(pheatmap)
 library(ggplot2)
@@ -33,7 +38,6 @@ library(naniar)
 # calculate marker/proteome detection % and determine cutoff
 # calculate positive/negative marker ratio and determine cutoff (50%)
 
-df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
 data <- df
 data$Protein <- NULL #removing proteinID (for plotting interested in gene names for easy identification)
 rownames(data) <- make.unique(as.character(data$Gene))  # geneID embedding in rownames
@@ -70,7 +74,7 @@ calculate_detection_metrics <- function(data, positive, negative) {
     Positive_Detection = colSums(!is.na(data[positive, ])) / length(positive) * 100,
     Negative_Detection = colSums(!is.na(data[negative, ])) / length(negative) * 100,
     Total_Detection = colSums(!is.na(data)) / nrow(data) * 100,
-    Marker_Detection = colSums(!is.na(marker_data)) / length(marker_data) * 100,
+    Marker_Detection = colSums(!is.na(marker_data)) / nrow(marker_data) * 100,
     # Detection ratio (positive/negative detection)
     Detection_Ratio = (colSums(!is.na(data[positive, ])) / length(positive)) / 
       (colSums(!is.na(data[negative, ])) / length(negative) + 0.01),
@@ -119,7 +123,7 @@ combined_df <- full_join(DFfailed_low_detection,DFpoor_ratio, by = "Sample_ID") 
     )
   ) %>%
   # Clean up the temporary columns created by the join
-  select(-Reason.x, -Reason.y)
+  dplyr::select(-Reason.x, -Reason.y)
 
 # making simple list for analysis
 failed_samples <- unique(c(failed_low_detection, poor_ratio))
@@ -165,8 +169,8 @@ ordered_samples <- order(
   sample_annotation$Detection_Rate, 
   decreasing = TRUE
 )
-# heatmap of detection (black = detected, white = missing)
-pheatmap(
+# binary heatmap of detection (black = detected, white = missing)
+pheatmap::pheatmap(
   detection_matrix_num[, ordered_samples],
   annotation_row = marker_annotation,
   annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
@@ -185,47 +189,31 @@ pheatmap(
   height = 8
 )
 
-# Hal-min imputation for intensity heatmap (not relevant to QC)
-impute_half_min <- function(data) {
-  data_imp <- data
-  for (i in 1:nrow(data)) {
-    row_min <- min(data[i, ], na.rm = TRUE)
-    if (!is.infinite(row_min)) {
-      data_imp[i, is.na(data[i, ])] <- row_min / 2
-    }
-  }
-  return(data_imp)
-}
+# heatmap of detection pattern like above, but with intensity 
+marker_data_scaled_raw <- t(scale(t(as.matrix(marker_data))))
+YlGnBu_col <- colorRampPalette(brewer.pal(9, "YlGnBu"))(100)
 
-
-
-
-marker_data_viz <- impute_half_min(marker_data)          
-marker_data_viz_scaled <- t(scale(t(marker_data_viz)))
-data_viz <- impute_half_min(data)          
-data_viz_scaled <- t(scale(t(data_viz)))
-
-# Create row position bins
-n_rows <- nrow(data_viz_scaled)
-
-# create imputed intensity heatmap OG
-pheatmap(
-  marker_data_viz_scaled[, ordered_samples],
-  annotation_col = sample_annotation,
+pheatmap::pheatmap(
+  marker_data_scaled_raw[, ordered_samples],
+  annotation_row = marker_annotation,
+  annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
+  gaps_col = sum(sample_annotation$QC_Status == "PASS"),
   annotation_colors = ann_colors,
   cluster_rows = FALSE,
   cluster_cols = FALSE,
+  color = YlGnBu_col,
+  na_col = "grey99",
   show_colnames = FALSE,
   show_rownames = TRUE,
   fontsize_row = 8,
-  color = colorRampPalette(c("white", "navy", "firebrick3"))(100),
-  main = "EV Marker Intensity",
-  filename = "EVplots/ev_intensity_heatmap_imputed.png",
+  main = "EV Marker Detection Pattern with Intensity (White = Missing)",
+  filename = "EVPlots/ev_detection_intensity_pattern.png",
   width = 12,
   height = 8
 )
 
-# new
+
+# Hal-min imputation for intensity heatmap (not relevant to QC)
 impute_half_min <- function(data) {
   data_imp <- data
   for (i in 1:nrow(data)) {
@@ -240,26 +228,54 @@ impute_half_min <- function(data) {
   return(data_imp)
 }
 
+marker_data_viz <- impute_half_min(marker_data)          
+marker_data_viz_scaled <- t(scale(t(marker_data_viz)))
+data_viz <- impute_half_min(data)          
+data_viz_scaled <- t(scale(t(data_viz)))
 
+# Create row position bins
+n_rows <- nrow(data_viz_scaled)
+
+# create imputed intensity heatmap OG
+pheatmap::pheatmap(
+  marker_data_viz_scaled[, ordered_samples],
+  annotation_row = marker_annotation,
+  annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
+  gaps_col = sum(sample_annotation$QC_Status == "PASS"),
+  annotation_colors = ann_colors,
+  cluster_rows = FALSE,
+  cluster_cols = FALSE,
+  show_colnames = FALSE,
+  show_rownames = TRUE,
+  fontsize_row = 8,
+  color = YlGnBu_col,
+  main = "EV Marker Intensity",
+  filename = "EVplots/ev_intensity_heatmap_imputed.png",
+  width = 12,
+  height = 8
+)
+
+# Create row position bins
+n_rows <- nrow(data_viz_scaled)
 row_labels <- rep("", n_rows)
 tick_interval <- 250
 tick_positions <- seq(1, n_rows, by = tick_interval)
 row_labels[tick_positions] <- tick_positions
 
-pheatmap(
+pheatmap::pheatmap(
   data_viz_scaled[, ordered_samples],
   annotation_col = sample_annotation[ordered_samples, , drop = FALSE],
   gaps_col = sum(sample_annotation$QC_Status == "PASS"),
   annotation_colors = ann_colors,
   cluster_rows = FALSE,
   cluster_cols = FALSE,
-  color = colorRampPalette(c("white", "navy", "firebrick3"))(100),
+  color = YlGnBu_col,
   show_colnames = FALSE,
   show_rownames = TRUE,
   labels_row = row_labels,
   fontsize_row = 6,
   main = "Full Proteome Intensity Heatmap (Imputed)",
-  filename = "EVPlots/fulldata_intensity_heatmap_imputed.png",
+  filename = "EVplots/fulldata_intensity_heatmap_imputed.png",
   width = 12,
   height = 8
 )
@@ -383,3 +399,4 @@ sum(is.na(DATA_BioQC))
 
 # See the percentage of missing data
 mean(is.na(DATA_BioQC)) * 100
+ 
