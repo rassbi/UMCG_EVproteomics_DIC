@@ -118,5 +118,11 @@ sig_filtered %>%
   filter(contrast == "BADrug_Chol_vs_NonChol", effect > 0) %>%
   pull(protein) %>% write_clip()
 
+FISHsig <- list(
+  sig_filtered %>% filter(contrast == "BACBDrug_Chol_vs_NonChol", effect < 0) %>% pull(protein),
+  sig_filtered %>% filter(contrast == "BADrug_Chol_vs_NonChol", effect < 0) %>% pull(protein) 
+)
+names(FISHsig) <- c("BACBDrug_Chol_vs_NonChol", "BADrug_Chol_vs_NonChol")
 
 
+print(ggVennDiagram(FISHsig))

@@ -243,3 +243,13 @@ volINT <- ggplot(ratbiol, aes(x = diff, y = -log10(adj_pval))) +
 print(volstepwiseC)
 print(volstepwiseNC)
 print(volINT)
+
+sig_anchored <- sig_anchored[vapply(sig_anchored, length, integer(1)) > 0]
+sig_stepwise <- sig_stepwise[vapply(sig_stepwise, length, integer(1)) > 0]
+anchoredVenn <- ggVennDiagram(sig_anchored) + ggtitle("Protein Overlap Anchored")
+stepwiseVenn <- ggVennDiagram(sig_stepwise) + ggtitle("Protein Overlap Stepwise")
+
+print(anchoredVenn)
+print(stepwiseVenn)
+
+write_clip(sig_stepwise$CB_NonChol)
