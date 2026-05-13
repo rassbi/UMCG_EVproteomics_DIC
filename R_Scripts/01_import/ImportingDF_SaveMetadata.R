@@ -1,13 +1,11 @@
 library(tidyverse)
-df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
-head(df)
-df$X <- NULL  # Removing "X" prefix from dataframe (due to Sample ID columns and rows starting with numbers)
-colnames(df) <- sub("^X", "", colnames(df))
+dir.create("R_Scripts/01_import/output_import")
+data <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
+head(data)
+colnames(data) <- sub("^X", "", colnames(data))
+df <- select(data, -Protein, -Gene)
 
-dfMETA <- df # making seperate dataframe for metadata
-dfMETA$Gene <- NULL # removing gene column
-dfMETA$Protein <- NULL # removing protein column
-samplenames <- colnames(dfMETA) 
+samplenames <- colnames(df) 
 length(samplenames) # Checking no samples get lost
 
 
@@ -18,11 +16,10 @@ metadata <- data.frame(SampleID = samplenames) %>%
            sep = "_", 
            remove = FALSE) # Keep the original ID as first column
 
-# CLEANUP: write_csv2(metadata, "COREDATA/metadataPROT.csv") # Saving metadata file
+write_csv2(metadata, "COREDATA/metadataPROT.csv") # Saving metadata file
+write_csv2(metadata, "R_Scripts/01_import/output_import/metadataPROT.csv") # Saving metadata file
 
 sum(is.na(df))
 
 # See the percentage of missing data
 mean(is.na(df)) * 100
-
-dasd

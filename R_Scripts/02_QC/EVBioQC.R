@@ -1,31 +1,4 @@
-## positive markers from MISEV (cat 1-2)
-# CLEANUP: dir.create("EVplots")
-df <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
-df$X <- NULL  # Removing "X" prefix from dataframe (due to Sample ID columns and rows starting with numbers)
-colnames(df) <- sub("^X", "", colnames(df))
-
-POSev_list <- read.csv2("COREDATA/Rat_PosMISEV_UniProt.csv") # identified MISEV markers 2023
-POSMISEV <- subset(df, df[,1] %in% POSev_list$UniProt_ID_Rat) # isolating only the sample intensity from those markers
-# CLEANUP: write.csv2(POSMISEV, "EVplots/POSmisev.csv")
-POSev_list 
-# identifying missing markers and get their info
-missingPOS_df <- POSev_list[!(POSev_list$UniProt_ID_Rat %in% POSMISEV$Protein), c("Original_Term", "UniProt_ID_Rat")]
-names(missingPOS_df) <- c("Gene_Name", "UniProt_ID")
-# CLEANUP: write.csv2(missingPOS_df, "EVplots/missingPOSMISEV.csv")
-missingPOS_df
-
-## negative markers from MISEV (cat 3-5)
-
-NEGev_list <- read.csv2("COREDATA/Rat_NegMISEV_UniProt.csv") # identified MISEV markers 2023
-NEGMISEV <- subset(df, df[,1] %in% NEGev_list$UniProt_ID_Rat) # isolating only the sample intensity from those markers
-# CLEANUP: write.csv2(NEGMISEV, "EVplots/NEGmisev.csv")
-
-
-# identify missing markers and get their info
-missingNEG_df <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$Protein), c("Original_Term", "UniProt_ID_Rat")]
-names(missingNEG_df) <- c("Gene_Name", "UniProt_ID")
-# CLEANUP: write.csv2(missingNEG_df, "EVplots/missingNEGMISEV.csv")
-
+library(readxl)
 library(RColorBrewer)
 library(dplyr)
 library(tidyverse)
@@ -34,27 +7,54 @@ library(ggplot2)
 library(reshape2)
 library(naniar)  
 
+
+outputdir <- "R_Scripts/02_QC/output_QC"
+dir.create(outputdir)
+
+df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
+                    na = "", 
+                    col_types = "text") %>%
+  mutate(across(everything(), ~ {
+    x <- str_trim(as.character(.x))
+    x[x == "NaN"] <- NA_character_
+    x
+  })) %>%
+  mutate(across(-c(Protein, Gene), as.numeric))  # Exclude both Protein and Gene
+
+
+
+  ## positive markers from MISEV (cat 1-2)
+POSev_list <- read.csv2("COREDATA/Rat_PosMISEV_UniProt.csv") # identified MISEV markers 2023
+POSMISEV <- subset(POSev_list, UniProt_ID_Rat %in% df$Protein)     # positive markers in data
+missingPOS <- POSev_list[!(POSev_list$UniProt_ID_Rat %in% POSMISEV$UniProt_ID_Rat), c("Original_Term", "UniProt_ID_Rat")]     # positive markers not in data
+# write.csv2(POSMISEV, "R_Scripts/02_QC/output_QC/POSMISEV.csv")
+# write.csv2(missingPOS, "R_Scripts/02_QC/output_QC/missingPOSMISEV.csv")
+
+    
+  ## negative markers from MISEV (cat 3-5)
+NEGev_list <- read.csv2("COREDATA/Rat_NegMISEV_UniProt.csv") # identified MISEV markers 2023
+NEGMISEV <- subset(NEGev_list, UniProt_ID_Rat %in% df$Protein) # negative markers in data
+missingNEG <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$UniProt_ID_Rat), c("Original_Term", "UniProt_ID_Rat")] # negative markers not in data
+# write.csv2(missingNEG_df, "R_Scripts/02_QC/output_QC/missingNEGMISEV.csv")
+# write.csv2(NEGMISEV, "R_Scripts/02_QC/output_QC/NEGmisev.csv")
+
+
 # strategy for Biological QC (for now)
 # calculate marker/proteome detection % and determine cutoff
 # calculate positive/negative marker ratio and determine cutoff (50%)
 
-data <- df
-data$Protein <- NULL #removing proteinID (for plotting interested in gene names for easy identification)
-rownames(data) <- make.unique(as.character(data$Gene))  # geneID embedding in rownames
-data$Gene <- NULL # removing redundant gene column
+data <- as.data.frame(df)
+rownames(data) <- data$Gene  # geneID embedding in rownames
+data <- select(data, -Protein, -Gene)
+
 
 # making list of positive marker GENEID
-markerspos <- POSev_list
-positive_markers <- markerspos$Original_Term
+positive_markers <- POSev_list$Original_Term
 # making list of negative marker GENEID
-markersneg <- NEGev_list
-negative_markers <- markersneg$Original_Term
+negative_markers <- NEGev_list$Original_Term
 
-
-
-#extract present markers
-positive_present <- positive_markers[positive_markers %in% rownames(data)]
-negative_present <- negative_markers[negative_markers %in% rownames(data)]
+positive_present <- POSMISEV$Original_Term
+negative_present <- NEGMISEV$Original_Term
 all_markers <- c(positive_present, negative_present) # making list of all present markers 
 
 marker_data <- data[all_markers, ]
@@ -66,7 +66,7 @@ cat("Overall missing rate in markers:",
 
 # QC of samples 
 
-calculate_detection_metrics <- function(data, positive, negative) {
+calculate_detection_metrics <- function(data, positive, negative) { # function takes datafram, present markers pos and neg, calculates total protein detection, marker detection, NA rate etc.
   metrics <- data.frame(
     Sample = colnames(data),
     
@@ -79,10 +79,6 @@ calculate_detection_metrics <- function(data, positive, negative) {
     Detection_Ratio = (colSums(!is.na(data[positive, ])) / length(positive)) / 
       (colSums(!is.na(data[negative, ])) / length(negative) + 0.01),
     
-    # Mean intensity of detected markers
-    Mean_Positive_Intensity = colMeans(data[positive, ], na.rm = TRUE),
-    Mean_Negative_Intensity = colMeans(data[negative, ], na.rm = TRUE),
-    
     # Missing value count
     NA_Count = colSums(is.na(data)),
     NA_Percent = colSums(is.na(data)) / nrow(data) * 100
@@ -92,15 +88,15 @@ calculate_detection_metrics <- function(data, positive, negative) {
 }
 
 qc_metrics <- calculate_detection_metrics(data, positive_present, negative_present)
-# identifying failed samples (Cutoff detection % & poor negative/positive ratio)
 
+# identifying failed samples (Cutoff detection % & poor negative/positive ratio)
 # Detection % cutoff
 low_detection_cutoff <- 30  # higher or lower?
 failed_low_detection <- qc_metrics$Sample[qc_metrics$Marker_Detection < low_detection_cutoff]
 
 Reason <- "Low Marker Detection (<30%)"  # making dataframe with failed samples
 DFfailed_low_detection <- cbind(failed_low_detection, Reason)
-DFfailed_low_detection <- as_data_frame(DFfailed_low_detection)
+DFfailed_low_detection <- as.data.frame(DFfailed_low_detection)
 colnames(DFfailed_low_detection)[1] <- "Sample_ID"
 
 # Poor positive/negative ratio
@@ -110,7 +106,7 @@ poor_ratio <- qc_metrics$Sample[qc_metrics$Detection_Ratio < ratio_cutoff] # hig
 
 Reason <- "Poor positive/negative Marker Ratio" 
 DFpoor_ratio <- cbind(poor_ratio, Reason)
-DFpoor_ratio <- as_data_frame(DFpoor_ratio)
+DFpoor_ratio <- as.data.frame(DFpoor_ratio)
 colnames(DFpoor_ratio)[1] <- "Sample_ID"
 
 combined_df <- full_join(DFfailed_low_detection,DFpoor_ratio, by = "Sample_ID") %>%
@@ -135,7 +131,7 @@ cat("Failed samples:", length(failed_samples), "/", nrow(qc_metrics), "\n")
 cat("Pass rate:", round((1 - length(failed_samples)/nrow(qc_metrics)) * 100, 1), "%\n\n")
 
 # Save QC metrics
-# CLEANUP: write.csv2(qc_metrics, "EVplots/ev_marker_qc_metrics.csv", row.names = FALSE)
+write.csv2(qc_metrics, "R_Scripts/02_QC/output_QC/ev_marker_qc_metrics.csv", row.names = FALSE)
 
 
 
@@ -184,7 +180,7 @@ pheatmap::pheatmap(
   show_rownames = TRUE,
   fontsize_row = 8,
   main = "EV Marker Detection Pattern (Black = Detected)",
-  filename = "EVPlots/ev_detection_pattern.png",
+  filename = "R_Scripts/02_QC/output_QC/ev_detection_pattern.png",
   width = 12,
   height = 8
 )
@@ -207,7 +203,7 @@ pheatmap::pheatmap(
   show_rownames = TRUE,
   fontsize_row = 8,
   main = "EV Marker Detection Pattern with Intensity (White = Missing)",
-  filename = "EVPlots/ev_detection_intensity_pattern.png",
+  filename = "R_Scripts/02_QC/output_QC/ev_detection_intensity_pattern.png",
   width = 12,
   height = 8
 )
@@ -217,7 +213,7 @@ pheatmap::pheatmap(
 impute_half_min <- function(data) {
   data_imp <- data
   for (i in 1:nrow(data)) {
-    # Check if the entire row is NA to avoid the 'min' warning
+    # Check if the entire row is NA
     if (all(is.na(data[i, ]))) {
       next # Skip to the next row
     }
@@ -233,9 +229,6 @@ marker_data_viz_scaled <- t(scale(t(marker_data_viz)))
 data_viz <- impute_half_min(data)          
 data_viz_scaled <- t(scale(t(data_viz)))
 
-# Create row position bins
-n_rows <- nrow(data_viz_scaled)
-
 # create imputed intensity heatmap OG
 pheatmap::pheatmap(
   marker_data_viz_scaled[, ordered_samples],
@@ -250,7 +243,7 @@ pheatmap::pheatmap(
   fontsize_row = 8,
   color = YlGnBu_col,
   main = "EV Marker Intensity",
-  filename = "EVplots/ev_intensity_heatmap_imputed.png",
+  filename = "R_Scripts/02_QC/output_QC/ev_intensity_heatmap_imputed.png",
   width = 12,
   height = 8
 )
@@ -275,7 +268,7 @@ pheatmap::pheatmap(
   labels_row = row_labels,
   fontsize_row = 6,
   main = "Full Proteome Intensity Heatmap (Imputed)",
-  filename = "EVplots/fulldata_intensity_heatmap_imputed.png",
+  filename = "R_Scripts/02_QC/output_QC/fulldata_intensity_heatmap_imputed.png",
   width = 12,
   height = 8
 )
@@ -297,7 +290,7 @@ p1 <- ggplot(qc_metrics, aes(x = reorder(Sample, Marker_Detection),
     fill = "QC Status"
   )
 
-# CLEANUP: ggsave("Evplots/detection_rates_by_sample.png", p1, width = 18, height = 6)
+ggsave("R_Scripts/02_QC/output_QC/detection_rates_by_sample.png", p1, width = 18, height = 6)
 
 # Making dataframe with all detection rate info (add negative and positive marker detection % ?)
 comparison <- data.frame(
@@ -341,7 +334,7 @@ p2 <- ggplot(comparison, aes(x = reorder(Sample, EV_Marker_Detection))) +
     fill = "QC Status"
   )
 
-# CLEANUP: ggsave("EVplots/detection_rates_marker_vs_protein.png", p2, width = 18, height = 6)
+ggsave("R_Scripts/02_QC/output_QC/detection_rates_marker_vs_protein.png", p2, width = 18, height = 6)
 
 # Plot 3: Positive vs Negative detection
 p3 <- ggplot(qc_metrics, aes(x = Negative_Detection, 
@@ -360,7 +353,7 @@ p3 <- ggplot(qc_metrics, aes(x = Negative_Detection,
     color = "QC Status"
   )
 
-# CLEANUP: ggsave("EVplots/positive_vs_negative_detection.png", p3, width = 8, height = 6)
+ggsave("R_Scripts/02_QC/output_QC/positive_vs_negative_detection.png", p3, width = 8, height = 6)
 
 # Plot 4: Full Protein Detection vs EV Marker Detection
 p4 <- ggplot(comparison, aes(x = EV_Marker_Detection, 
@@ -380,21 +373,23 @@ p4 <- ggplot(comparison, aes(x = EV_Marker_Detection,
     subtitle = "Checking if EV marker QC correlates with overall sample quality"
   )
 
-# CLEANUP: ggsave("EVplots/ev_vs_full_detection.png", p4, width = 8, height = 6)
+ggsave("R_Scripts/02_QC/output_QC/ev_vs_full_detection.png", p4, width = 8, height = 6)
 
 # CLEANUP: write.csv2(comparison, "EVplots/qc_comparison_full_vs_markers.csv", row.names = FALSE)
+# write.csv2(qc_metrics, "R_Scripts/02_QC/output_QC/ev_marker_qc_metrics.csv", row.names = FALSE)
 
 length(failed_samples)
 print(failed_samples)
 
 # Save filtered sample list
 good_samples <- qc_metrics$Sample[qc_metrics$QC_Status == "PASS"]
-# CLEANUP: write.csv2(data.frame(Sample = good_samples), "EVplots/samples_pass_qc.csv", row.names = FALSE)
-# CLEANUP: write.csv2(combined_df, "EVplots/samples_failed_qc.csv", row.names = FALSE)
+# write.csv2(data.frame(Sample = good_samples), "R_Scripts/02_QC/output_QC/samples_pass_qc.csv", row.names = FALSE)
+# write.csv2(combined_df, "R_Scripts/02_QC/output_QC/samples_failed_qc.csv", row.names = FALSE)
 
 # Save filtered dataset
 DATA_BioQC <- data[, good_samples]
-# CLEANUP: write.csv2(DATA_BioQC, "COREDATA/BioQC_DATAFRAME.csv")
+# write.csv2(DATA_BioQC, "R_Scripts/02_QC/output_QC/BioQC_DATAFRAME.csv")
+
 sum(is.na(DATA_BioQC))
 
 # See the percentage of missing data
