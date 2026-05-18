@@ -1,5 +1,8 @@
 library(ggplot2)
 
+
+df_nonvsn <- read.csv2("R_Scripts/03_normalization/output_norm/VSNormalisedData.csv") 
+
 data_elbow <- t(scale(t(df_nonvsn)))
 mat_imp <- data_elbow
 mat_imp[!is.finite(mat_imp)] <- 0
