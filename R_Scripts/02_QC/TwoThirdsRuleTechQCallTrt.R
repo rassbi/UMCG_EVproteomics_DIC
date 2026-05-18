@@ -156,21 +156,28 @@ proteins_fail   <- res_orig$genes_fail
 # QCproteins_pass <- res_qc$genes_pass
 # QCproteins_fail <- res_qc$genes_fail
 
-# diagnostics on group size
 cat("\nGROUP SIZE DIAGNOSTIC\n")
-for (label_name in c("Original", "BioQC")) {
-  df <- if (label_name == "Original") data else DATA_BioQC
-  meta <- parsed[parsed[["sampleID"]] %in% colnames(df), ]
-  cat(sprintf("\n--- %s ---\n", label_name))
-  for (cond in condition_cols) {
-    cat(sprintf("  %s:\n", cond))
-    for (grp in sort(unique(as.character(meta[[cond]])))) {
-      n <- sum(as.character(meta[[cond]]) == grp)
-      cat(sprintf("    %-20s: n = %2d, threshold = %2d\n", grp, n, round(2/3 * n)))
-    }
+cat("\n--- Original ---\n")
+meta <- parsed[parsed[["sampleID"]] %in% colnames(data), ]
+for (cond in condition_cols) {
+  cat(sprintf(" %s:\n", cond))
+  for (grp in sort(unique(as.character(meta[[cond]])))) {
+    n <- sum(as.character(meta[[cond]]) == grp)
+    cat(sprintf(" %-20s: n = %2d, threshold = %2d\n", grp, n, round(2/3 * n)))
   }
 }
 
+if (exists("DATA_BioQC")) {
+  cat("\n--- BioQC ---\n")
+  meta <- parsed[parsed[["sampleID"]] %in% colnames(DATA_BioQC), ]
+  for (cond in condition_cols) {
+    cat(sprintf(" %s:\n", cond))
+    for (grp in sort(unique(as.character(meta[[cond]])))) {
+      n <- sum(as.character(meta[[cond]]) == grp)
+      cat(sprintf(" %-20s: n = %2d, threshold = %2d\n", grp, n, round(2/3 * n)))
+    }
+  }
+}
 # filtered datasets if needed
 # TQCB_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% proteins_pass, ] 
 # write.csv2(BTQC_DATA, "COREDATA/BioTechQC_Dataframe.csv")

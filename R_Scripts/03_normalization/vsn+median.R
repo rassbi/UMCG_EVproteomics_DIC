@@ -2,6 +2,7 @@ library(vsn)
 library(dplyr)
 library(readxl)
 library(stringr)
+
 df <- read.csv2(file = "COREDATA/ProteoTidyFrame2.csv")
 rownames(df) <- df$Gene
 df$Protein <- NULL
@@ -27,14 +28,14 @@ dfnoN <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx",
     x[x == "nan"] <- NA_character_
     x
   })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric))  # Exclude both Protein and Gene
+  mutate(across(-c(Protein, Gene), as.numeric))  # exclude both protein and gene
 
 
-# Assuming dfnoN is your cleaned tibble
+
 df_non <- dfnoN %>%
-  select(-Gene, -Protein) %>%  # Remove Gene/Protein columns
+  select(-Gene, -Protein) %>%  # remove gene/protein columns
   as.matrix()
-rownames(df_non) <- dfnoN$Gene  # Add Gene as rownames (or $Protein)
+rownames(df_non) <- dfnoN$Gene  # add gene as rownames
 
 df_nonvsn <- justvsn(df_non)
 df_nonlog <- log2(df_non)

@@ -1,8 +1,7 @@
-
-
 library(ggplot2)
 
-mat_imp <- TTmat_z
+data_elbow <- t(scale(t(df_nonvsn)))
+mat_imp <- data_elbow
 mat_imp[!is.finite(mat_imp)] <- 0
 
 set.seed(42)
@@ -10,14 +9,14 @@ k_range <- 1:10   # include k=1 as the baseline (zero reduction)
 
 wss_vec <- sapply(k_range, function(k) {
   if (k == 1) {
-    # k=1 is a single cluster, WSS = total variance
+    
     sum(scale(mat_imp, scale = FALSE)^2)
   } else {
     kmeans(mat_imp, centers = k, nstart = 25, iter.max = 50)$tot.withinss
   }
 })
 
-total_variance <- wss_vec[1]        # WSS at k=1
+total_variance <- wss_vec[1]        
 reduction <- total_variance - wss_vec
 
 elbow_df <- data.frame(
