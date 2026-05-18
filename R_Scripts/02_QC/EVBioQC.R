@@ -68,17 +68,17 @@ calculate_detection_metrics <- function(data, positive, negative, marker_df) {
   metrics <- data.frame(
     Sample = colnames(data),
     
-    # Detection frequency (% of detected proteins/markers)
+    # detection frequency (% of detected proteins/markers)
     Positive_Detection = colSums(!is.na(data[positive, ])) / length(positive) * 100,
     Negative_Detection = colSums(!is.na(data[negative, ])) / length(negative) * 100,
     Total_Detection = colSums(!is.na(data)) / nrow(data) * 100,
     Marker_Detection = colSums(!is.na(marker_df)) / nrow(marker_df) * 100,
     
-    # Detection ratio (positive/negative detection)
+    # metection ratio (positive/negative detection)
     Detection_Ratio = (colSums(!is.na(data[positive, ])) / length(positive)) / 
       (colSums(!is.na(data[negative, ])) / length(negative) + 0.01),
     
-    # Missing value count
+    # missing value count
     NA_Count = colSums(is.na(data)),
     NA_Percent = colSums(is.na(data)) / nrow(data) * 100
   )
@@ -187,17 +187,13 @@ pheatmap::pheatmap(
   height = 8
 )
 
-# Half-min imputation adapted for Log2/VSN normalized data
 impute_half_min <- function(data) {
   data_imp <- data
   for (i in 1:nrow(data)) {
-    # Check if the entire row is NA
     if (all(is.na(data[i, ]))) {
-      next # Skip to the next row
+      next
     }
-    
     row_min <- min(data[i, ], na.rm = TRUE)
-    # Subtract 1 instead of dividing by 2 for log-scaled data
     data_imp[i, is.na(data[i, ])] <- row_min - 1
   }
   return(data_imp)
@@ -227,7 +223,7 @@ pheatmap::pheatmap(
   height = 8
 )
 
-# Create row position bins
+# create row position bins to make index for lookup protein in plot
 n_rows <- nrow(data_viz_scaled)
 row_labels <- rep("", n_rows)
 tick_interval <- 250
@@ -253,16 +249,16 @@ pheatmap::pheatmap(
 )
 
 
-# Plot 1: Full Protein detection vs Marker detection
+# plot 1: Full Protein detection vs Marker detection
 p1 <- ggplot(qc_metrics, aes(x = reorder(Sample, Marker_Detection))) +
   
-  # Full Proteome % (Total_Detection)
+  # Full Proteome % 
   geom_bar(aes(y = Total_Detection), 
            stat = "identity", 
            fill = "#2C3E50", 
            width = 0.8) +
   
-  # EV marker % (Marker_Detection)
+  # EV marker % 
   geom_bar(aes(y = Marker_Detection, fill = QC_Status), 
            stat = "identity", 
            width = 0.5,
@@ -286,7 +282,7 @@ p1 <- ggplot(qc_metrics, aes(x = reorder(Sample, Marker_Detection))) +
 ggsave(file.path(outputdir, "detection_rates_marker_vs_protein.png"), p1, width = 18, height = 6)
 
 
-# Plot 2: Positive vs Negative detection
+# plot 2: Positive vs Negative detection
 p2 <- ggplot(qc_metrics, aes(x = Negative_Detection, 
                              y = Positive_Detection,
                              color = QC_Status,
@@ -306,7 +302,7 @@ p2 <- ggplot(qc_metrics, aes(x = Negative_Detection,
 ggsave(file.path(outputdir, "positive_vs_negative_detection.png"), p2, width = 8, height = 6)
 
 
-# Plot 3: Full Protein Detection vs EV Marker Detection
+# plot 3: Full Protein Detection vs EV Marker Detection
 p3 <- ggplot(qc_metrics, aes(x = Marker_Detection, 
                              y = Total_Detection,
                              color = QC_Status)) +
@@ -330,15 +326,15 @@ ggsave(file.path(outputdir, "ev_vs_full_detection.png"), p3, width = 8, height =
 length(failed_samples)
 print(failed_samples)
 
-# Save filtered sample list
+# save filtered sample list
 good_samples <- qc_metrics$Sample[qc_metrics$QC_Status == "PASS"]
 
-# Save filtered dataset
+# save filtered dataset
 DATA_BioQC <- data[, good_samples]
 #write.csv2(DATA_BioQC, "COREDATA/BioQC_DATAFRAME.csv")
 
 sum(is.na(DATA_BioQC))
 
-# See the percentage of missing data
+# see the percentage of missing data
 mean(is.na(DATA_BioQC)) * 100
 mean(is.na(data)) * 100

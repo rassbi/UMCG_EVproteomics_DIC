@@ -2,22 +2,32 @@ library(tidyverse)
 library(RColorBrewer)
 library(pheatmap)
 
-output_dir <- "TechQC"
-# CLEANUP: dir.create(output_dir, showWarnings = FALSE)
+outputdir <- "R_Scripts/02_QC/output_QC"
+dir.create(outputdir, showWarnings = FALSE)
 
-# =============================================================================
-# 1. Find SampleID column and parse metadata
-# =============================================================================
+  # import (meta)data 
+df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
+                 na = "", 
+                 col_types = "text") %>%
+  mutate(across(everything(), ~ {
+    x <- str_trim(as.character(.x))
+    x[x == "NaN"] <- NA_character_
+    x
+  })) %>%
+  mutate(across(-c(Protein, Gene), as.numeric)) 
+data <- as.data.frame(df)
+rownames(data) <- data$Gene  # geneID embedding in rownames
+data <- select(data, -Protein, -Gene)
 
-sample_col <- NULL
-for (col in colnames(metadata)) {
-  if (sum(as.character(metadata[[col]]) %in% colnames(data)) > ncol(data) * 0.5) {
-    sample_col <- col; break
-  }
-}
 
-parsed <- metadata %>%
-  dplyr::select(sampleID = all_of(sample_col)) %>%
+data <- justvsn(as.matrix(data))
+data <- as.data.frame(data)
+
+metadata <- read.csv2(file = "R_Scripts/01_import/output_import/metadataPROT.csv")
+qc_metrics <- read.csv2("R_Scripts/02_QC/output_QC/BioQC_metrics.csv") # for QC_pass in parsed obj (not necessary)
+
+parsed <- metadata %>% # parsing string sampleID into factors
+  dplyr::select(sampleID = SampleID) %>%
   separate(sampleID,
            into = c("Rat", "Technician", "BA", "Drug", "CB"),
            sep = "_",
@@ -27,16 +37,16 @@ parsed <- metadata %>%
     BA   = as.integer(BA),
     Drug = as.integer(Drug),
     CB   = as.integer(CB),
-    QC_pass = sampleID %in% good_samples
+    QC_pass = qc_metrics$QC_Status
   )
 
-rat_drug_lookup <- parsed %>%
+rat_drug_lookup <- parsed %>% # assign rat no. to drugs, excluding 11 and 12 due to multiple drug assignment as per experiment design
   filter(Drug != 5, !Rat %in% c("11", "12")) %>%
   distinct(Rat, Drug) %>%
   mutate(DrugGroup = paste0("Drug", sprintf("%02d", Drug))) %>%
   dplyr::select(Rat, DrugGroup)
 
-parsed <- parsed %>%
+parsed <- parsed %>% # adding druggroup and condition, assigning rat 11 and 12 to multiple drugs using technician 
   left_join(rat_drug_lookup, by = "Rat") %>%
   mutate(
     DrugGroup = case_when(
@@ -58,26 +68,22 @@ parsed <- parsed %>%
     DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4)))
   )
 
-# Bridge to two-thirds rule
-meta_sub <- parsed
-sid_col  <- "sampleID"
+write.csv2(parsed, "R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv")
 condition_cols <- c("Condition", "DrugGroup")
 
-# =============================================================================
-# 2. Two-thirds rule function
-# =============================================================================
 
+  # two-thirds rule function
 run_twothirds <- function(df, label) {
   
   mat   <- as.matrix(df)
   genes <- rownames(df)
-  meta  <- meta_sub[meta_sub[[sid_col]] %in% colnames(df), ]
+  meta  <- parsed[parsed[["sampleID"]] %in% colnames(df), ]
   
-  # Per-group detection
+  # detect sample size in condition, detected protein how often, paste protein, sample size, pct detected and QC status in detail list obj.
   detail <- list()
   for (cond in condition_cols) {
     for (grp in sort(unique(as.character(meta[[cond]])))) {
-      samps <- meta[[sid_col]][as.character(meta[[cond]]) == grp]
+      samps <- meta[["sampleID"]][as.character(meta[[cond]]) == grp]
       n_grp <- length(samps)
       if (n_grp == 0) next
       n_det <- rowSums(!is.na(mat[, samps, drop = FALSE]))
@@ -92,7 +98,7 @@ run_twothirds <- function(df, label) {
   }
   detail_df <- bind_rows(detail)
   
-  # Aggregate: pass if >= 2/3 in at least one group per condition
+  # wide dataset with group pass counts per protein
   pass_wide <- data.frame(gene = genes)
   
   for (cond in condition_cols) {
@@ -104,17 +110,17 @@ run_twothirds <- function(df, label) {
     pass_wide <- merge(pass_wide, cond_agg, by = "gene", all.x = TRUE)
   }
   
-  # Overall pass/fail
+  # overall pass/fail col
   pass_cols <- paste0(condition_cols, "_passes")
   pass_wide$passes_any <- apply(pass_wide[, pass_cols, drop = FALSE], 1, any)
   
-  # Robustness
+  # gradient robustness metric
   n_grp_cols <- paste0(condition_cols, "_n_groups_passed")
   total_groups <- sum(sapply(condition_cols, function(c) length(unique(as.character(meta[[c]])))))
   pass_wide$total_groups_passed <- rowSums(pass_wide[, n_grp_cols, drop = FALSE], na.rm = TRUE)
   pass_wide$pct_groups_passed   <- round(pass_wide$total_groups_passed / total_groups * 100, 2)
   pass_wide$robustness <- case_when(
-    pass_wide$pct_groups_passed == 0  ~ "absent",
+    pass_wide$pct_groups_passed == 0  ~ "absent",   
     pass_wide$pct_groups_passed < 20  ~ "sparse",
     pass_wide$pct_groups_passed < 50  ~ "moderate",
     pass_wide$pct_groups_passed < 80  ~ "consistent",
@@ -132,34 +138,29 @@ run_twothirds <- function(df, label) {
   genes_fail <- pass_wide$gene[!pass_wide$passes_any]
   
   sfx <- tolower(label)
-  # CLEANUP: write.csv(pass_wide, file.path(output_dir, paste0("twothirds_rule_", sfx, ".csv")), row.names = FALSE)
-  # CLEANUP: write.csv(detail_df, file.path(output_dir, paste0("twothirds_detail_", sfx, ".csv")), row.names = FALSE)
-  # CLEANUP: writeLines(genes_pass, file.path(output_dir, paste0("genes_pass_twothirds_", sfx, ".txt")))
-  # CLEANUP: writeLines(genes_fail, file.path(output_dir, paste0("genes_fail_twothirds_", sfx, ".txt")))
+  dir.create("R_Scripts/02_QC/output_QC/TechQC")
+  write.csv(pass_wide, file.path("R_Scripts/02_QC/output_QC/TechQC", paste0("twothirds_rule_", sfx, ".csv")), row.names = FALSE)
+  write.csv(detail_df, file.path("R_Scripts/02_QC/output_QC/TechQC", paste0("twothirds_detail_", sfx, ".csv")), row.names = FALSE)
+  writeLines(genes_pass, file.path("R_Scripts/02_QC/output_QC/TechQC", paste0("genes_pass_twothirds_", sfx, ".txt")))
+  writeLines(genes_fail, file.path("R_Scripts/02_QC/output_QC/TechQC", paste0("genes_fail_twothirds_", sfx, ".txt")))
   
   list(pass_wide = pass_wide, detail = detail_df, genes_pass = genes_pass, genes_fail = genes_fail)
 }
 
-# =============================================================================
-# 3. Run
-# =============================================================================
-
+# running function
 res_orig <- run_twothirds(data,       "Original")
-res_qc   <- run_twothirds(DATA_BioQC, "BioQC")
+# res_qc   <- run_twothirds(DATA_BioQC, "BioQC")
 
 proteins_pass   <- res_orig$genes_pass
 proteins_fail   <- res_orig$genes_fail
-QCproteins_pass <- res_qc$genes_pass
-QCproteins_fail <- res_qc$genes_fail
+# QCproteins_pass <- res_qc$genes_pass
+# QCproteins_fail <- res_qc$genes_fail
 
-# =============================================================================
-# 4. Group size diagnostic
-# =============================================================================
-
+# diagnostics on group size
 cat("\nGROUP SIZE DIAGNOSTIC\n")
 for (label_name in c("Original", "BioQC")) {
   df <- if (label_name == "Original") data else DATA_BioQC
-  meta <- meta_sub[meta_sub[[sid_col]] %in% colnames(df), ]
+  meta <- parsed[parsed[["sampleID"]] %in% colnames(df), ]
   cat(sprintf("\n--- %s ---\n", label_name))
   for (cond in condition_cols) {
     cat(sprintf("  %s:\n", cond))
@@ -170,46 +171,44 @@ for (label_name in c("Original", "BioQC")) {
   }
 }
 
-# =============================================================================
-# 5. Build filtered datasets
-# =============================================================================
+# filtered datasets if needed
+# TQCB_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% proteins_pass, ] 
+# write.csv2(BTQC_DATA, "COREDATA/BioTechQC_Dataframe.csv")
 
-BTQC_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% proteins_pass, ]
-# CLEANUP: write.csv2(BTQC_DATA, "COREDATA/BioTechQC_Dataframe.csv")
-cat(sprintf("\nNA rate TechQC from OG: %.1f%%\n", mean(is.na(BTQC_DATA)) * 100))
+# BQCT_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% QCproteins_pass, ]
+# write.csv2(BQCT_DATA, "COREDATA/BioTechQC_Dataframe.csv")
 
-BQCT_DATA <- DATA_BioQC[rownames(DATA_BioQC) %in% QCproteins_pass, ]
-# CLEANUP: write.csv2(BQCT_DATA, "COREDATA/BioTechQC_Dataframe.csv")
-cat(sprintf("NA rate TechQC from BioQC: %.1f%%\n", mean(is.na(BQCT_DATA)) * 100))
 
-only_qc_pass <- setdiff(QCproteins_pass, proteins_pass)
-shared_pass  <- intersect(QCproteins_pass, proteins_pass)
+# only_qc_pass <- setdiff(QCproteins_pass, proteins_pass)
+# shared_pass  <- intersect(QCproteins_pass, proteins_pass)
 
-mat <- as.matrix(data)
-if (length(only_qc_pass) > 0) {
-  cat(sprintf("NA rate BioQC-only proteins: %.1f%%\n",
-              sum(is.na(mat[only_qc_pass, ])) / length(mat[only_qc_pass, ]) * 100))
-}
-cat(sprintf("NA rate shared proteins: %.1f%%\n",
-            sum(is.na(mat[shared_pass, ])) / length(mat[shared_pass, ]) * 100))
-
-# =============================================================================
-# 6. Heatmap
-# =============================================================================
-
+    # creating imputed heatmap just like in EVBioQC.R
 YlGnBu_col <- colorRampPalette(brewer.pal(9, "YlGnBu"))(100)
 
-impute_half_min <- function(data) {
+impute_half_min <- function(data) { # half-min imputation for visualisation only 
   data_imp <- data
   for (i in 1:nrow(data)) {
-    if (all(is.na(data[i, ]))) next
+    if (all(is.na(data[i, ]))) {
+      next
+    }
     row_min <- min(data[i, ], na.rm = TRUE)
-    data_imp[i, is.na(data[i, ])] <- row_min / 2
+    data_imp[i, is.na(data[i, ])] <- row_min - 1
   }
   return(data_imp)
 }
 
-ordered_samples <- order(
+sample_annotation <- data.frame(
+  QC_Status = qc_metrics$QC_Status,
+  Detection_Rate = qc_metrics$Total_Detection,
+  row.names = qc_metrics$Sample
+)
+
+ann_colors <- list(
+  EVType = c(Positive = "orange", Negative = "skyblue"),
+  QC_Status = c(FAILED = "red", PASS = "green")
+)
+
+ordered_samples <- order( 
   sample_annotation$QC_Status,
   sample_annotation$Detection_Rate,
   decreasing = TRUE
@@ -238,7 +237,7 @@ pheatmap(
   labels_row = row_labels,
   fontsize_row = 6,
   main = "TechQC Intensity Heatmap (Imputed)",
-  filename = "EVplots/TechQC_intensity_heatmap_imputed.png",
+  filename = "R_Scripts/02_QC/output_QC/TechQC/TechQC_intensity_heatmap_imputed.png",
   width = 12,
   height = 8
 )

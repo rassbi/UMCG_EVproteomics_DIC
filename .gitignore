@@ -29,21 +29,23 @@ Untitled*.R
 ~$*.xls
 ~$*.xlsm
 
-# ----- Generated output folders (scripts write here) ------------------------
-# These are recreated on every run; no need to commit them.
-PlotsProDA/
-EVplots/
-TechQC/
-GO_Results/
-DetectionAnalysis/
-TestTechQC/
-TestImputed/
-TestPlots/
-missingness_mechanism/
-noNorm_intensityplots/
-output_test/
-output_testMedian/
-output_testTECH/
+# ----- Legacy output folders at REPO ROOT (old layout, pre-cleanup) ---------
+# Anchored with leading "/" so they ONLY match at the repo root.
+# Nested same-name folders inside R_Scripts/<phase>/output_*/ are NOT ignored
+# and can be committed under the new per-phase output convention.
+/PlotsProDA/
+/EVplots/
+/TechQC/
+/GO_Results/
+/DetectionAnalysis/
+/TestTechQC/
+/TestImputed/
+/TestPlots/
+/missingness_mechanism/
+/noNorm_intensityplots/
+/output_test/
+/output_testMedian/
+/output_testTECH/
 
 # ----- Large local-only files ------------------------------------------------
 *.RDS
