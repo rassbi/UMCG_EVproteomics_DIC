@@ -35,13 +35,21 @@ df_techqcTRT <- data[rownames(data) %in% proteins_pass, ]
 calc_miss <- function(mat, meta, cond) {
   grps <- sort(unique(as.character(meta[[cond]])))
   grps <- grps[!is.na(grps)]
-  data.frame(
-    category = grps,
-    pct = sapply(grps, function(g) {
-      s <- meta$sampleID[as.character(meta[[cond]]) == g]
-      sum(is.na(mat[, s, drop = FALSE])) / length(mat[, s, drop = FALSE]) * 100
-    })
-  )
+  
+  if (length(grps) == 0) {
+    warning(paste("No groups found for condition:", cond))
+    return(data.frame(category = character(0), pct = numeric(0)))
+  }
+  
+  pct_vals <- sapply(grps, function(g) {
+    s <- meta$sampleID[as.character(meta[[cond]]) == g]
+    # restrict to columns that actually exist in mat
+    s <- s[s %in% colnames(mat)]
+    if (length(s) == 0) return(NA_real_)
+    sum(is.na(mat[, s, drop = FALSE])) / length(mat[, s, drop = FALSE]) * 100
+  })
+  
+  data.frame(category = grps, pct = as.numeric(pct_vals))
 }
 
 mat_orig <- as.matrix(data)
@@ -52,7 +60,7 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
   df_plot <- calc_miss(mat_orig, meta_orig, cond)
   angle <- if (nrow(df_plot) > 6) 45 else 0
   
-  p <- p <- p <- ggplot(df_plot, aes(x = category, y = pct)) +
+  p <- ggplot(df_plot, aes(x = category, y = pct)) +
     geom_col(fill = "#A8D97A", alpha = 0.7, width = 0.6) +
     geom_text(aes(label = round(pct, 1)), vjust = -0.5, size = 3) +
     labs(title = paste0("Missingness per ", cond, " - Original"),
@@ -64,17 +72,17 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
   
   ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_original.png")),
          p, width = 10, height = 7, dpi = 200, bg = "white")
+  print(p)
 }
 
 mat_qc <- as.matrix(df_techqcTRT)
 mat_qc <- mat_qc[rowSums(!is.na(mat_qc)) > 0, ]
-meta_qc <- parsed %>% filter(sampleID %in% colnames(mat_qc))
 
 for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
-  df_plot <- calc_miss(mat_qc, meta_qc, cond)
+  df_plot <- calc_miss(mat_qc, meta_orig, cond)
   angle <- if (nrow(df_plot) > 6) 45 else 0
   
-  p <- p <- ggplot(df_plot, aes(x = category, y = pct)) +
+  p <- ggplot(df_plot, aes(x = category, y = pct)) +
     geom_col(fill = "#A8D97A", alpha = 0.7, width = 0.6) +
     geom_text(aes(label = round(pct, 1)), vjust = -0.5, size = 3) +
     labs(title = paste0("Missingness per ", cond, " - TechQC"),
@@ -86,6 +94,7 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
   
   ggsave(file.path(output_dir, paste0("miss_", tolower(cond), "_techqc.png")),
          p, width = 10, height = 7, dpi = 200, bg = "white")
+  print(p)
 }
 
 cat(sprintf("All plots saved to: %s/\n", output_dir))

@@ -65,7 +65,8 @@ parsed <- parsed %>% # adding druggroup and condition, assigning rat 11 and 12 t
     Condition = factor(Condition, levels = c(
       "48h Control", "BA Control", "BA+CB", "BA+Drug", "BA+CB+Drug"
     )),
-    DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4)))
+    DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4))),
+    TreatmentGroup = paste0(Condition, "_", DrugGroup)
   )
 
 write.csv2(parsed, "R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv")

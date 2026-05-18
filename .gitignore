@@ -54,3 +54,4 @@ SeqKnn_*.tar.gz
 # ----- Working / scratch -----------------------------------------------------
 # Allow the cleanup plan doc to be tracked if explicitly added.
 # CLEANUP_PLAN.md   # uncomment to ignore
+.positai
