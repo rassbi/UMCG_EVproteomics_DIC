@@ -1,9 +1,14 @@
 library(ggplot2)
 
+output_dir <- "R_Scripts/04b_diagnostics/output_diagnostics/"
 
-df_nonvsn <- read.csv2("R_Scripts/03_normalization/output_norm/VSNormalisedData.csv") 
+df_nonvsn <- read.csv2(
+  "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv",
+  row.names = 1,
+  check.names = FALSE
+)
 
-data_elbow <- t(scale(t(df_nonvsn)))
+data_elbow <- t(scale(t(as.matrix(df_nonvsn))))
 mat_imp <- data_elbow
 mat_imp[!is.finite(mat_imp)] <- 0
 
@@ -40,3 +45,5 @@ p_elbow <- ggplot(elbow_df, aes(x = k, y = pct_reduction)) +
   theme_minimal()
 
 print(p_elbow)
+
+ggsave(filename = file.path(output_dir, "elbow_plot.png"))

@@ -2,27 +2,15 @@ library(readxl)
 library(tidyverse)
 library(vsn)
 output_dir <- "R_Scripts/04b_diagnostics/output_diagnostics/missingness"
-dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
 
 
 # importing data
 # import (meta)data 
-df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
-                 na = "", 
-                 col_types = "text") %>%
-  mutate(across(everything(), ~ {
-    x <- str_trim(as.character(.x))
-    x[x == "NaN"] <- NA_character_
-    x
-  })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric)) 
-data <- as.data.frame(df)
-rownames(data) <- data$Gene  # geneID embedding in rownames
-data <- select(data, -Protein, -Gene)
-
-
-data <- justvsn(as.matrix(data))
-data <- as.data.frame(data)
+data <- read.csv2(
+  "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv",
+  row.names = 1,
+  check.names = FALSE
+)
 
 parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv")
 

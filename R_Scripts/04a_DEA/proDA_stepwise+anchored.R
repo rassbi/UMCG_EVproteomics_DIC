@@ -2,76 +2,18 @@ library(vsn)
 library(dplyr)
 library(readxl)
 library(stringr)
-
+library(clipr)
 
 # import dataset (non normalized spectronaut output)
-dfnoN <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", #excel sheet uses NaN characters, not 0 or NA. 
-                    na = "", 
-                    col_types = "text") %>%
-  mutate(across(everything(), ~ {
-    x <- str_trim(as.character(.x))
-    x[x == "NaN"] <- NA_character_ # turn all NaN into NA 
-    x
-  })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric))
-# remove protein and gene column, set rownames as Gene symbols
-df_non <- dfnoN %>%
-  select(-Gene, -Protein) %>%
-  as.matrix()
-rownames(df_non) <- dfnoN$Gene  
+output_dir <- "R_Scripts/04a_DEA/output_DEA/StepWise+AnchoredClassEffect"
+# data loading
+data <- as.matrix(read.csv2(file = "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv", row.names = 1, check.names = FALSE))
+proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
+data <- data[rownames(data) %in% proteins_pass, ]
 
-df_nonvsn <- justvsn(df_non) # variance stabilization for proDA 
-# boxplot(df_nonvsn)
-# meanSdPlot(df_nonvsn)
+parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv", row.names = 1)
+parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("Drug04", "Drug01", "Drug02", "Drug03")) # Setting drug 4 as first level to use as reference level
 
-metadata <- read_csv2("COREDATA/metadataPROT.csv")
-
-sample_col <- "SampleID"
-
-qc_passed <- good_samples # need bioQC script to be run
-
-# object with sample data
-parsed <- metadata %>% # metadata stored in parsed + qc passed metric
-  select(sampleID = all_of(sample_col)) %>%
-  separate(sampleID, 
-           into = c("Rat", "Technician", "BA", "Drug", "CB"), 
-           sep = "_", 
-           remove = FALSE) %>%
-  mutate(
-    Technician = as.integer(Technician),
-    BA   = as.integer(BA),
-    Drug = as.integer(Drug),
-    CB   = as.integer(CB),
-    QC_pass = sampleID %in% qc_passed
-  )
-# search each rat for druggroup
-rat_drug_lookup <- parsed %>%
-  filter(Drug != 5, !Rat %in% c("11", "12")) %>%
-  distinct(Rat, Drug) %>%
-  mutate(DrugGroup = paste0("Drug", sprintf("%02d", Drug))) %>%
-  select(Rat, DrugGroup)
-# parsed with condition and druggroup based on rat# and technician#
-parsed <- parsed %>% 
-  left_join(rat_drug_lookup, by = "Rat") %>%
-  mutate(
-    DrugGroup = case_when(
-      Rat %in% c("11", "12") & Technician == 3 ~ "Drug01",
-      Rat %in% c("11", "12") & Technician == 2 ~ "Drug02",
-      TRUE ~ DrugGroup
-    ),
-    Condition = case_when(
-      BA == 2 & CB == 2 & Drug == 5 ~ "48h Control",
-      BA == 1 & CB == 2 & Drug == 5 ~ "BA Control",
-      BA == 1 & CB == 1 & Drug == 5 ~ "BA+CB",
-      BA == 1 & CB == 2 & Drug != 5 ~ "BA+Drug",
-      BA == 1 & CB == 1 & Drug != 5 ~ "BA+CB+Drug",
-      TRUE ~ "Unknown"
-    ),
-    Condition = factor(Condition, levels = c(
-      "48h Control", "BA Control", "BA+CB", "BA+Drug", "BA+CB+Drug"
-    )),
-    DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4)))
-  )
 # class identifier (cholestatic or noncholestatic)
 parsed$Class <- case_when(
   parsed$DrugGroup %in% c("Drug01","Drug02") ~ "Chol",
@@ -79,9 +21,8 @@ parsed$Class <- case_when(
 )
 
 parsed$combined <- factor(paste(parsed$Condition, parsed$Class, sep = "_"))
-# df_nonvsn <- df_nonvsn[rownames(df_nonvsn) %in% proteins_pass, ]
 
-DEA_stepwise <- proDA(df_nonvsn, design = ~ 0 + combined, col_data = parsed)
+DEA_stepwise <- proDA(data, design = ~ 0 + combined, col_data = parsed)
 
 # stepwise contrasts (additive effects of each component) seperated by class (see parsed$class)
 
@@ -251,5 +192,12 @@ stepwiseVenn <- ggVennDiagram(sig_stepwise) + ggtitle("Protein Overlap Stepwise"
 
 print(anchoredVenn)
 print(stepwiseVenn)
+
+
+ggsave(plot = volglobalC, filename = file.path(output_dir, "Volcano_Chol_Global.png"))
+ggsave(plot = volglobalNC, filename = file.path(output_dir, "Volcano_NonChol_Global.png"))
+ggsave(plot = volstepwiseC, filename = file.path(output_dir, "Volcano_Chol_Step.png"))
+ggsave(plot = volstepwiseNC, filename = file.path(output_dir, "Volcano_NonChol_Step.png"))
+ggsave(plot = volINT, filename = file.path(output_dir, "Volcano_INT_Class.png"))
 
 write_clip(sig_stepwise$CB_NonChol)

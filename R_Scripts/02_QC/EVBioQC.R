@@ -328,7 +328,7 @@ print(failed_samples)
 
 # save filtered sample list
 good_samples <- qc_metrics$Sample[qc_metrics$QC_Status == "PASS"]
-
+writeLines(good_samples, "R_Scripts/02_QC/output_QC/goodsamplesList")
 # save filtered dataset
 DATA_BioQC <- data[, good_samples]
 #write.csv2(DATA_BioQC, "COREDATA/BioQC_DATAFRAME.csv")

@@ -4,92 +4,31 @@ library(ggplot2)
 library(ggVennDiagram)
 library(pheatmap)
 library(patchwork) 
-
+output_dir <- "R_Scripts/04a_DEA/output_DEA/cell-meansDrug"
 # data loading and prep
-df <- as.data.frame(read_csv2("COREDATA/ProteoTidyFrame2.csv"))
-rownames(df) <- df$Gene
-df <- df %>% dplyr::select(-Protein, -Gene)
-colnames(df) <- sub("^X", "", colnames(df))
-
-df <- df[proteins_pass,]
-df_log <- log2(df)
-mt_log <- as.matrix(df_log)
-df_MN <- median_normalization(mt_log) # is data normalized or not???
-
-# check normalization post and pre
-boxplot(mt_log) 
-boxplot(df_MN)
-
-metadata <- read_csv2("COREDATA/metadataPROT.csv")
-
-sample_col <- "SampleID"
-
-qc_passed <- good_samples
+data <- as.matrix(read.csv2(file = "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv", row.names = 1, check.names = FALSE))
 
 # object with sample data
-parsed <- metadata %>%
-  dplyr::select(sampleID = all_of(sample_col)) %>%
-  separate(sampleID, 
-           into = c("Rat", "Technician", "BA", "Drug", "CB"), 
-           sep = "_", 
-           remove = FALSE) %>%
-  mutate(
-    Technician = as.integer(Technician),
-    BA   = as.integer(BA),
-    Drug = as.integer(Drug),
-    CB   = as.integer(CB),
-    QC_pass = sampleID %in% qc_passed
-  )
+parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv", row.names = 1)
 
-rat_drug_lookup <- parsed %>%
-  filter(Drug != 5, !Rat %in% c("11", "12")) %>%
-  distinct(Rat, Drug) %>%
-  mutate(DrugGroup = paste0("Drug", sprintf("%02d", Drug))) %>%
-  dplyr::select(Rat, DrugGroup)
+# TreatmentGroup treatment x druggroup for independant drug analysis
+sample_groups <- `colnames<-`(
+  as.matrix(cbind(parsed$sampleID, as.character(parsed$TreatmentGroup))),
+  c("Samples", "Groups")
+)
 
-parsed <- parsed %>%
-  left_join(rat_drug_lookup, by = "Rat") %>%
-  mutate(
-    DrugGroup = case_when(
-      Rat %in% c("11", "12") & Technician == 3 ~ "Drug01",
-      Rat %in% c("11", "12") & Technician == 2 ~ "Drug02",
-      TRUE ~ DrugGroup
-    ),
-    Condition = case_when(
-      BA == 2 & CB == 2 & Drug == 5 ~ "48h Control",
-      BA == 1 & CB == 2 & Drug == 5 ~ "BA Control",
-      BA == 1 & CB == 1 & Drug == 5 ~ "BA+CB",
-      BA == 1 & CB == 2 & Drug != 5 ~ "BA+Drug",
-      BA == 1 & CB == 1 & Drug != 5 ~ "BA+CB+Drug",
-      TRUE ~ "Unknown"
-    ),
-    Condition = factor(Condition, levels = c(
-      "48h Control", "BA Control", "BA+CB", "BA+Drug", "BA+CB+Drug"
-    )),
-    DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4)))
-  )
-
-parsed$DrugGroup <- relevel(parsed$DrugGroup, ref = "Drug04") # Setting drug 4 as first level to use as reference level
-#parsed <- parsed[match(colnames(df_MN), parsed$sampleID), ] # if df = bioQC passed samples
-
-# combined treatment x druggroup for independant drug analysis
-parsed$combined <- as.factor(paste(as.character(parsed$Condition), sep = "_", as.character(parsed$DrugGroup)))
-sample_groups <- as.matrix(cbind(parsed$sampleID, as.character(parsed$combined)))
-headerssamples <- c("Samples", "Groups")
-colnames(sample_groups) <- headerssamples
-# CLEANUP: write.csv2(sample_groups, file = "COREDATA/SAMPLEDATA.csv")
-# modeling cell means average on combined column from parsed
-fit <- proDA(df_MN, design = ~ 0 + combined, col_data = parsed)
+# modeling cell means average on TreatmentGroup column from parsed
+fit <- proDA(data, design = ~ 0 + TreatmentGroup, col_data = parsed)
 
 # test.diiffs that answers: what happens after adding drug to BA or BA+CB, for each drug
-resD1BA   <- test_diff(fit, contrast = "`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`")
-resD1BACB <- test_diff(fit, contrast = "`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`")
-resD2BA   <- test_diff(fit, contrast = "`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`")
-resD2BACB <- test_diff(fit, contrast = "`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`")
-resD3BA   <- test_diff(fit, contrast = "`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`")
-resD3BACB <- test_diff(fit, contrast = "`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`")
-resD4BA   <- test_diff(fit, contrast = "`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`")
-resD4BACB <- test_diff(fit, contrast = "`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`")
+resD1BA   <- test_diff(fit, contrast = "`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`")
+resD1BACB <- test_diff(fit, contrast = "`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`")
+resD2BA   <- test_diff(fit, contrast = "`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`")
+resD2BACB <- test_diff(fit, contrast = "`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`")
+resD3BA   <- test_diff(fit, contrast = "`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`")
+resD3BACB <- test_diff(fit, contrast = "`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`")
+resD4BA   <- test_diff(fit, contrast = "`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`")
+resD4BACB <- test_diff(fit, contrast = "`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`")
 # matrix for volcano plot
 drugBA_comps <- bind_rows(
   resD1BA %>% mutate(comparison = "BA Control vs BA+Drug1"),
@@ -125,33 +64,33 @@ volBACB_BACBDRUG <- ggplot(drugBACB_comps, aes(x = diff, y = -log10(adj_pval))) 
   theme(strip.text = element_text(size = 8))
 
 # test+diffs: what is the difference between the effect of adding drug 1-4 to BA between the drug types?
-resD1vsD2BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`) - (`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`)")
-resD1vsD3BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`) - (`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`)")
-resD1vsD4BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`) - (`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`)")
-resD2vsD1BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`) - (`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`)")
-resD2vsD3BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`) - (`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`)")
-resD2vsD4BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`) - (`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`)")
-resD3vsD1BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`) - (`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`)")
-resD3vsD2BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`) - (`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`)")
-resD3vsD4BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`) - (`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`)")
-resD4vsD1BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`) - (`combinedBA+Drug_Drug01` - `combinedBA Control_Drug01`)")
-resD4vsD2BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`) - (`combinedBA+Drug_Drug02` - `combinedBA Control_Drug02`)")
-resD4vsD3BA <- test_diff(fit, contrast = "(`combinedBA+Drug_Drug04` - `combinedBA Control_Drug04`) - (`combinedBA+Drug_Drug03` - `combinedBA Control_Drug03`)")
+resD1vsD2BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`) - (`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`)")
+resD1vsD3BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`) - (`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`)")
+resD1vsD4BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`) - (`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`)")
+resD2vsD1BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`) - (`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`)")
+resD2vsD3BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`) - (`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`)")
+resD2vsD4BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`) - (`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`)")
+resD3vsD1BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`) - (`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`)")
+resD3vsD2BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`) - (`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`)")
+resD3vsD4BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`) - (`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`)")
+resD4vsD1BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`) - (`TreatmentGroupBA+Drug_Drug01` - `TreatmentGroupBA Control_Drug01`)")
+resD4vsD2BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`) - (`TreatmentGroupBA+Drug_Drug02` - `TreatmentGroupBA Control_Drug02`)")
+resD4vsD3BA <- test_diff(fit, contrast = "(`TreatmentGroupBA+Drug_Drug04` - `TreatmentGroupBA Control_Drug04`) - (`TreatmentGroupBA+Drug_Drug03` - `TreatmentGroupBA Control_Drug03`)")
 
 # test_diffs: what is the difference between the effect of adding drug 1-4 to BA+CB between the drug types?
 
-resD1vsD2BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`) - (`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`)")
-resD1vsD3BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`) - (`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`)")
-resD1vsD4BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`) - (`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`)")
-resD2vsD1BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`) - (`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`)")
-resD2vsD3BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`) - (`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`)")
-resD2vsD4BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`) - (`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`)")
-resD3vsD1BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`) - (`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`)")
-resD3vsD2BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`) - (`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`)")
-resD3vsD4BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`) - (`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`)")
-resD4vsD1BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`) - (`combinedBA+CB+Drug_Drug01` - `combinedBA+CB_Drug01`)")
-resD4vsD2BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`) - (`combinedBA+CB+Drug_Drug02` - `combinedBA+CB_Drug02`)")
-resD4vsD3BACB <- test_diff(fit, contrast = "(`combinedBA+CB+Drug_Drug04` - `combinedBA+CB_Drug04`) - (`combinedBA+CB+Drug_Drug03` - `combinedBA+CB_Drug03`)")
+resD1vsD2BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`) - (`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`)")
+resD1vsD3BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`) - (`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`)")
+resD1vsD4BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`) - (`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`)")
+resD2vsD1BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`) - (`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`)")
+resD2vsD3BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`) - (`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`)")
+resD2vsD4BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`) - (`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`)")
+resD3vsD1BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`) - (`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`)")
+resD3vsD2BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`) - (`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`)")
+resD3vsD4BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`) - (`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`)")
+resD4vsD1BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`) - (`TreatmentGroupBA+CB+Drug_Drug01` - `TreatmentGroupBA+CB_Drug01`)")
+resD4vsD2BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`) - (`TreatmentGroupBA+CB+Drug_Drug02` - `TreatmentGroupBA+CB_Drug02`)")
+resD4vsD3BACB <- test_diff(fit, contrast = "(`TreatmentGroupBA+CB+Drug_Drug04` - `TreatmentGroupBA+CB_Drug04`) - (`TreatmentGroupBA+CB+Drug_Drug03` - `TreatmentGroupBA+CB_Drug03`)")
 
 
 # difference of addition effect between drug 1 vs 2-3, etc.
@@ -245,7 +184,10 @@ sig_comp2 <- drugBACB_comps %>% filter(adj_pval < 0.05) %>%
   dplyr::select(name, diff, adj_pval, comparison) %>%
   arrange(comparison, adj_pval)
 
-# CLEANUP: ggsave(plot = volDRUGBACB, filename = "PlotsProDA/Volcano_Drugs_vs_BACB.png")
-# CLEANUP: ggsave(plot = volDRUGBA, filename = "PlotsProDA/Volcano_Drugs_vs_BA.png")
-# CLEANUP: ggsave(plot = volBA_BADRUG, filename = "PlotsProDA/Volcano_BA_vsBADRUG.png")
-# CLEANUP: ggsave(plot = volBACB_BACBDRUG, filename = "PlotsProDA/Volcano_BACB_vsBACBDRUG.png")
+ggsave(plot = volDRUGBACB, filename = file.path(output_dir, "Volcano_Drugs_vs_BACB.png"))
+ggsave(plot = volDRUGBA, filename = file.path(output_dir, "Volcano_Drugs_vs_BA.png"))
+ggsave(plot = volBA_BADRUG, filename = file.path(output_dir, "Volcano_BA_vsBADRUG.png"))
+ggsave(plot = volBACB_BACBDRUG, filename = file.path(output_dir, "Volcano_BACB_vsBACBDRUG.png"))
+
+
+print(volBA_BADRUG)
