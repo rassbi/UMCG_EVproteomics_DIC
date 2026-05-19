@@ -1,7 +1,7 @@
 library(readxl)
 library(tidyverse)
 library(vsn)
-output_dir <- "R_Scripts/04_diagnostics/output_diagnostics/missingness"
+output_dir <- "R_Scripts/04b_diagnostics/output_diagnostics/missingness"
 dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
 
 
