@@ -121,8 +121,7 @@ library(clipr)
 # lost in Chol within BA+CB+Drug
 sig_filtered %>%
   filter(contrast == "BACBDrug_Chol_vs_NonChol", effect < 0) %>%
-  #pull(protein) %>% write_clip()
-
+  pull(protein) %>% write_clip()
 
 # lost in Chol within BA+Drug
 sig_filtered %>%

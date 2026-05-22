@@ -6,7 +6,7 @@ library(pheatmap)
 library(patchwork) 
 
 # data loading and prep
-TTdf <- df_techqcTRT
+TTdf <- data
 TTdf_log <- log2(TTdf)
 TTmt_log <- as.matrix(TTdf_log)
 TTdf_MN <- median_normalization(TTmt_log) # is data normalized or not???
@@ -19,7 +19,7 @@ metadata <- read_csv2("COREDATA/metadataPROT.csv")
 
 sample_col <- "SampleID"
 
-qc_passed <- good_samples
+qc_passed <- readLines("R_Scripts/02_QC/output_QC/goodsamplesList")
 
 # object with sample data
 parsed <- metadata %>%

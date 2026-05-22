@@ -1,7 +1,7 @@
 library(dplyr)
 library(tidyr)
 library(tibble)
-
+library(pcaMethods)
 set.seed(42)
 
 cond_lookup <- parsed %>%
@@ -17,7 +17,7 @@ impute_low_gaussian <- function(x, q = 0.05, sd_scale = 0.1) {
   x
 }
 
-final_imputed_matrix <- TTdf_log %>%
+final_imputed_matrix <- as.data.frame(data) %>%
   rownames_to_column("Protein") %>%
   pivot_longer(-Protein, names_to = "Sample", values_to = "Intensity") %>%
   left_join(cond_lookup, by = "Sample") %>%
@@ -53,6 +53,11 @@ ggplot(plot_df, aes(x = Intensity)) +
   # Optional: If you have 20 conditions, the legend might be massive. 
   # You can remove the '#' on the next line to hide the legend if it gets in the way:
   # theme(legend.position = "none")
+
+df_long <- as.data.frame(data) |>
+  rownames_to_column("Protein") |>
+  pivot_longer(-Protein, names_to = "Sample", values_to = "Intensity") |>
+  left_join(cond_lookup, by = "Sample")
 
 df_long <- df_long %>%
   group_by(Protein, Condition) %>%

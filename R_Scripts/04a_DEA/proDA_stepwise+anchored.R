@@ -21,12 +21,13 @@ parsed$Class <- case_when(
 )
 
 parsed$combined <- factor(paste(parsed$Condition, parsed$Class, sep = "_"))
+write.csv2(parsed, file.path("R_Scripts/04a_DEA/output_DEA/", "parsedClass.csv"))
 
 DEA_stepwise <- proDA(data, design = ~ 0 + combined, col_data = parsed)
 
 # stepwise contrasts (additive effects of each component) seperated by class (see parsed$class)
 
-# BA effect class-matched
+# BA effect class-matched 
 res_BA_Chol     <- test_diff(DEA_stepwise, contrast = "`combinedBA Control_Chol` - `combined48h Control_Chol`")
 res_BA_NonChol  <- test_diff(DEA_stepwise, contrast = "`combinedBA Control_NonChol` - `combined48h Control_NonChol`")
 

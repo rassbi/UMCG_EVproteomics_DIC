@@ -9,8 +9,6 @@ library(circlize)
 # 0. Setup - align metadata to matrix, build factors
 # =============================================================================
 
-testst <- median_normalization(IMP_mat)
-boxplot(testst)
 IMP_mat <- as.matrix(final_imputed_matrix)
 parsed_imp <- parsed[match(colnames(IMP_mat), parsed$sampleID), ]
 stopifnot(all(colnames(IMP_mat) == parsed_imp$sampleID))
