@@ -2,22 +2,13 @@ library(readxl)
 library(RColorBrewer)
 library(tidyverse)
 library(pheatmap)
-library(naniar)  
-library(vsn)
 outputdir <- "R_Scripts/02_QC/output_QC"
 dir.create(outputdir, showWarnings = FALSE, recursive = TRUE)
 
 
-df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
-                 na = "", 
-                 col_types = "text") %>%
-  mutate(across(everything(), ~ {
-    x <- str_trim(as.character(.x))
-    x[x == "NaN"] <- NA_character_
-    x
-  })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric)) 
-
+df <- read.csv2(file = "COREDATA/ProteoTidyFrame2.csv")
+rownames(df) <- df$Gene
+colnames(df) <- sub("^X", "", colnames(df))
 ## positive markers from MISEV (cat 1-2)
 POSev_list <- read.csv2("COREDATA/Rat_PosMISEV_UniProt.csv") # identified MISEV markers 2023
 POSMISEV <- subset(POSev_list, UniProt_ID_Rat %in% df$Protein)     # positive markers in data
@@ -40,10 +31,6 @@ missingNEG <- NEGev_list[!(NEGev_list$UniProt_ID_Rat %in% NEGMISEV$UniProt_ID_Ra
 data <- as.data.frame(df)
 rownames(data) <- data$Gene  # geneID embedding in rownames
 data <- select(data, -Protein, -Gene)
-
-
-data <- justvsn(as.matrix(data))
-data <- as.data.frame(data)
 
 # making list of positive marker GENEID
 positive_markers <- POSev_list$Original_Term

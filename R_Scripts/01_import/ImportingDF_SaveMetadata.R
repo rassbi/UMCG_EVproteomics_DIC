@@ -1,14 +1,14 @@
 library(tidyverse)
 dir.create("R_Scripts/01_import/output_import")
 data <- read.csv2("COREDATA/ProteoTidyFrame2.csv") # Loading Proteomics Data into R
-head(data)
 colnames(data) <- sub("^X", "", colnames(data))
-df <- select(data, -Protein, -Gene)
+rownames(data) <- data$Gene
+data <- select(data, -Protein, -Gene)
 
-samplenames <- colnames(df) 
+samplenames <- colnames(data) 
 length(samplenames) # Checking no samples get lost
 
-
+saveRDS(data, file = "R_Scripts/01_import/output_import/TidyNorm.rds")
 
 metadata <- data.frame(SampleID = samplenames) %>%
   separate(SampleID, 
@@ -19,7 +19,7 @@ metadata <- data.frame(SampleID = samplenames) %>%
 
 write_csv2(metadata, "R_Scripts/01_import/output_import/metadataPROT.csv") # Saving metadata file
 
-sum(is.na(df))
+sum(is.na(data))
 
 # See the percentage of missing data
-mean(is.na(df)) * 100
+mean(is.na(data)) * 100

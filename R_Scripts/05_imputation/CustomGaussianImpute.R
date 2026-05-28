@@ -9,27 +9,8 @@ set.seed(42)
 
 parsed <- read.csv2("R_Scripts/04a_DEA/output_DEA/parsedClass.csv")
 
-df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
-                 na = "", 
-                 col_types = "text") %>%
-  mutate(across(everything(), ~ {
-    x <- str_trim(as.character(.x))
-    x[x == "NaN"] <- NA_character_
-    x
-  })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric)) 
-
-data <- as.data.frame(df)
-rownames(data) <- data$Gene  # geneID embedding in rownames
-data <- dplyr::select(data, -Protein, -Gene)
-cond_lookup <- parsed %>%
-  dplyr::select(Sample = sampleID, Condition = Condition)
-
-proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
-
-data <- data[ rownames(data) %in% proteins_pass,]
+data <- readRDS("R_Scripts/04a_DEA/output_DEA/TechQCdata.rds")
 data <- log2(data)
-
 impute_low_gaussian <- function(x, q = 0.05, sd_scale = 0.1) {
   na_idx <- is.na(x) # missing values identifier
   obs    <- x[!na_idx] # observed value 
@@ -39,6 +20,8 @@ impute_low_gaussian <- function(x, q = 0.05, sd_scale = 0.1) {
   x[na_idx] <- rnorm(sum(na_idx), mu, sigma) # generate random distribution of n = missing numbers using median as anchor and SD as width, impute this value into missing value
   x
 }
+cond_lookup <- parsed %>%
+  dplyr::select(Sample = sampleID, Condition = Condition)
 
 final_imputed_matrix <- as.data.frame(data) %>%
   rownames_to_column("Protein") %>%

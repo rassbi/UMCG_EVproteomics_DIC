@@ -7,9 +7,7 @@ library(clipr)
 # import dataset (non normalized spectronaut output)
 output_dir <- "R_Scripts/04a_DEA/output_DEA/StepWise+AnchoredClassEffect"
 # data loading
-data <- as.matrix(read.csv2(file = "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv", row.names = 1, check.names = FALSE))
-proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
-data <- data[rownames(data) %in% proteins_pass, ]
+data <- readRDS("R_Scripts/04a_DEA/output_DEA/TechQCdata.rds")
 
 parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv", row.names = 1)
 parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("Drug04", "Drug01", "Drug02", "Drug03")) # Setting drug 4 as first level to use as reference level
@@ -23,7 +21,7 @@ parsed$Class <- case_when(
 parsed$combined <- factor(paste(parsed$Condition, parsed$Class, sep = "_"))
 write.csv2(parsed, file.path("R_Scripts/04a_DEA/output_DEA/", "parsedClass.csv"))
 
-DEA_stepwise <- proDA(data, design = ~ 0 + combined, col_data = parsed)
+DEA_stepwise <- proDA(as.matrix(log2(data)), design = ~ 0 + combined, col_data = parsed)
 
 # stepwise contrasts (additive effects of each component) seperated by class (see parsed$class)
 

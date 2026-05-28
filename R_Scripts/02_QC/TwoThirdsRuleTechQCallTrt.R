@@ -1,28 +1,13 @@
 library(tidyverse)
 library(RColorBrewer)
 library(pheatmap)
-
+library(readxl)
 outputdir <- "R_Scripts/02_QC/output_QC"
 dir.create(outputdir, showWarnings = FALSE)
 
   # import (meta)data 
-df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
-                 na = "", 
-                 col_types = "text") %>%
-  mutate(across(everything(), ~ {
-    x <- str_trim(as.character(.x))
-    x[x == "NaN"] <- NA_character_
-    x
-  })) %>%
-  mutate(across(-c(Protein, Gene), as.numeric)) 
+df <- readRDS("R_Scripts/01_import/output_import/TidyNorm.rds")
 data <- as.data.frame(df)
-rownames(data) <- data$Gene  # geneID embedding in rownames
-data <- select(data, -Protein, -Gene)
-
-
-data <- justvsn(as.matrix(data))
-data <- as.data.frame(data)
-
 metadata <- read.csv2(file = "R_Scripts/01_import/output_import/metadataPROT.csv")
 qc_metrics <- read.csv2("R_Scripts/02_QC/output_QC/BioQC_metrics.csv") # for QC_pass in parsed obj (not necessary)
 
