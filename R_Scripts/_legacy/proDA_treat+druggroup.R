@@ -4,7 +4,7 @@ library(ggplot2)
 library(ggVennDiagram)
 library(pheatmap)
 library(patchwork) 
-output_dir <- "R_Scripts/04a_DEA/output_DEA/Drug+TreatmentEffects"
+# output_dir <- "R_Scripts/04a_DEA/output_DEA/Drug+TreatmentEffects"
 # data loading
 data <- as.matrix(read.csv2(file = "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv", row.names = 1, check.names = FALSE))
 
@@ -83,7 +83,7 @@ print(p_venn_drug)
 print(p_venn_treat)
 
 
-ggsave(plot = vold_vs_d4, filename = file.path(output_dir, "Volcano_DEA_Drug.png"))
-ggsave(plot = volt_vs_48h, filename = file.path(output_dir, "Volcano_DEA_Treat.png"))
-ggsave(plot = p_venn_drug, filename = file.path(output_dir, "Venn_DEA_Drug.png"))
-ggsave(plot = p_venn_treat, filename = file.path(output_dir, "Venn_DEA_Treat.png"))
+#ggsave(plot = vold_vs_d4, filename = file.path(output_dir, "Volcano_DEA_Drug.png"))
+#ggsave(plot = volt_vs_48h, filename = file.path(output_dir, "Volcano_DEA_Treat.png"))
+#ggsave(plot = p_venn_drug, filename = file.path(output_dir, "Venn_DEA_Drug.png"))
+#ggsave(plot = p_venn_treat, filename = file.path(output_dir, "Venn_DEA_Treat.png"))

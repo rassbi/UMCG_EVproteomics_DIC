@@ -4,7 +4,7 @@ library(ggplot2)
 library(ggVennDiagram)
 library(pheatmap)
 library(patchwork) 
-output_dir <- "R_Scripts/04a_DEA/output_DEA/cell-meansDrug"
+#output_dir <- "R_Scripts/04a_DEA/output_DEA/cell-meansDrug"
 # data loading and prep
 data <- as.matrix(read.csv2(file = "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv", row.names = 1, check.names = FALSE))
 
@@ -184,10 +184,10 @@ sig_comp2 <- drugBACB_comps %>% filter(adj_pval < 0.05) %>%
   dplyr::select(name, diff, adj_pval, comparison) %>%
   arrange(comparison, adj_pval)
 
-ggsave(plot = volDRUGBACB, filename = file.path(output_dir, "Volcano_Drugs_vs_BACB.png"))
-ggsave(plot = volDRUGBA, filename = file.path(output_dir, "Volcano_Drugs_vs_BA.png"))
-ggsave(plot = volBA_BADRUG, filename = file.path(output_dir, "Volcano_BA_vsBADRUG.png"))
-ggsave(plot = volBACB_BACBDRUG, filename = file.path(output_dir, "Volcano_BACB_vsBACBDRUG.png"))
+#ggsave(plot = volDRUGBACB, filename = file.path(output_dir, "Volcano_Drugs_vs_BACB.png"))
+#ggsave(plot = volDRUGBA, filename = file.path(output_dir, "Volcano_Drugs_vs_BA.png"))
+#ggsave(plot = volBA_BADRUG, filename = file.path(output_dir, "Volcano_BA_vsBADRUG.png"))
+#ggsave(plot = volBACB_BACBDRUG, filename = file.path(output_dir, "Volcano_BACB_vsBACBDRUG.png"))
 
 
 print(volBA_BADRUG)

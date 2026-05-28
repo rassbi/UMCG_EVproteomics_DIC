@@ -1,4 +1,6 @@
 library(tidyverse)
+library(magrittr)
+library(dplyr)
 output_dir <- "R_Scripts/04a_DEA/output_DEA/FisherExact_Detectability"
 
 #import VSN normalised data & apply protein filter
@@ -116,24 +118,10 @@ write.csv2(all_detection, file.path(output_dir, "detection_all_results.csv"))
 write.csv2(sig_filtered,  file.path(output_dir, "detection_significant.csv"))
 
 
-library(clipr)
-
-# lost in Chol within BA+CB+Drug
-sig_filtered %>%
-  filter(contrast == "BACBDrug_Chol_vs_NonChol", effect < 0) %>%
-  pull(protein) %>% write_clip()
-
-# lost in Chol within BA+Drug
-sig_filtered %>%
-  filter(contrast == "BADrug_Chol_vs_NonChol", effect < 0) %>%
-  #pull(protein) %>% write_clip()
-
-
-FISHsig <- list(
-  sig_filtered %>% filter(contrast == "BACBDrug_Chol_vs_NonChol", effect < 0) %>% pull(protein),
-  sig_filtered %>% filter(contrast == "BADrug_Chol_vs_NonChol", effect < 0) %>% pull(protein) 
+FISHsig <- list(sig_filtered %>% filter(contrast == "BACBDrug_Chol_vs_NonChol", effect < 0) %>% pull(protein),
+  sig_filtered %>% filter(contrast == "BADrug_Chol_vs_NonChol", effect <0) %>% pull(protein) 
 )
-names(FISHsig) <- c("BACBDrug_Chol_vs_NonChol", "BADrug_Chol_vs_NonChol")
-
+names(FISHsig) <- c("BACBDrug", "BADrug")
+saveRDS(FISHsig, "R_Scripts/04a_DEA/output_DEA/FisherExact_Detectability/FISHER_SigList.rds")
 
 print(ggVennDiagram(FISHsig))

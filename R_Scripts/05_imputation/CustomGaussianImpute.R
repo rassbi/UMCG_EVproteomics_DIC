@@ -1,19 +1,42 @@
+library(ggplot2)
 library(dplyr)
 library(tidyr)
 library(tibble)
 library(pcaMethods)
+library(readxl)
+
 set.seed(42)
 
+parsed <- read.csv2("R_Scripts/04a_DEA/output_DEA/parsedClass.csv")
+
+df <- read_excel("COREDATA/ProteoNoNormTidyFrame.xlsx", 
+                 na = "", 
+                 col_types = "text") %>%
+  mutate(across(everything(), ~ {
+    x <- str_trim(as.character(.x))
+    x[x == "NaN"] <- NA_character_
+    x
+  })) %>%
+  mutate(across(-c(Protein, Gene), as.numeric)) 
+
+data <- as.data.frame(df)
+rownames(data) <- data$Gene  # geneID embedding in rownames
+data <- dplyr::select(data, -Protein, -Gene)
 cond_lookup <- parsed %>%
- dplyr::select(Sample = sampleID, Condition = Condition)
+  dplyr::select(Sample = sampleID, Condition = Condition)
+
+proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
+
+data <- data[ rownames(data) %in% proteins_pass,]
+data <- log2(data)
 
 impute_low_gaussian <- function(x, q = 0.05, sd_scale = 0.1) {
-  na_idx <- is.na(x)
-  obs    <- x[!na_idx]
-  if (length(obs) == 0) return(x)                    # all-missing group: leave as-is
-  mu    <- quantile(obs, q, names = FALSE)
-  sigma <- if (length(obs) > 1) sd(obs) * sd_scale else 0
-  x[na_idx] <- rnorm(sum(na_idx), mu, sigma)
+  na_idx <- is.na(x) # missing values identifier
+  obs    <- x[!na_idx] # observed value 
+  if (length(obs) == 0) return(x) # if no observed then skip
+  mu    <- quantile(obs, q, names = FALSE) # median of observed values in 5th quantile
+  sigma <- if (length(obs) > 1) sd(obs) * sd_scale else 0 # compute SD if ther are more than 1 observed values
+  x[na_idx] <- rnorm(sum(na_idx), mu, sigma) # generate random distribution of n = missing numbers using median as anchor and SD as width, impute this value into missing value
   x
 }
 
@@ -28,32 +51,19 @@ final_imputed_matrix <- as.data.frame(data) %>%
   pivot_wider(names_from = Sample, values_from = Intensity) %>%
   column_to_rownames("Protein")
 
-library(ggplot2)
-library(tidyr)
-library(tibble)
-library(dplyr)
-
-# 1. Pivot the matrix back to long format for plotting
+# pivot to long format
 plot_df <- final_imputed_matrix %>%
   rownames_to_column(var = "Protein") %>%
   pivot_longer(cols = -Protein, names_to = "Sample", values_to = "Intensity")
 
-# 2. Attach your condition metadata so we can color-code the lines
-# (Using the cond_lookup table you built in the previous step)
-
-
-# 3. Generate the Density Plot
+# density plot
 ggplot(plot_df, aes(x = Intensity)) +
-  # geom_density draws the curves. Size controls line thickness.
   geom_density(alpha = 0.5, size = 0.5) + 
-  labs(title = "Density Plot of Imputed Proteomics Data",
-       subtitle = "Checking for smooth blending of the imputed noise floor",
+  labs(title = "Density Plot of Imputed Data",
        x = "Log2 Intensity",
        y = "Density")
-  # Optional: If you have 20 conditions, the legend might be massive. 
-  # You can remove the '#' on the next line to hide the legend if it gets in the way:
-  # theme(legend.position = "none")
 
+# creating long format dataframe with oberved and imputed values 
 df_long <- as.data.frame(data) |>
   rownames_to_column("Protein") |>
   pivot_longer(-Protein, names_to = "Sample", values_to = "Intensity") |>
@@ -67,32 +77,27 @@ df_long <- df_long %>%
   ) %>%
   ungroup()
 
-# Per-sample overlay — this is the diagnostic you actually want
+# per-sample overlay density ploy obs vs imp
 ggplot(df_long, aes(Intensity_Imputed, fill = Status)) +
   geom_density(alpha = 0.5) +
   facet_wrap(~ Sample)
 
 
-trans_df <- t(df_log)
+# PCA
 pca_before <- pca(t(final_imputed_matrix))
-
-# Plotting the result
 plotPcs(pca_before, type = "scores", col = as.factor(parsed$Condition))
 
-misval <- colSums(is.na(df_log))
+# superimpose missing values to PCA
+misval <- colSums(is.na(data))
 parsed$Missing <- misval
-
-library(ggplot2)
-
 pca_scores <- as.data.frame(scores(pca_before))
 pca_scores$Missing_Count <- parsed$Missing
-
 
 ggplot(pca_scores, aes(x = PC1, y = PC2, color = Missing_Count)) +
   geom_point(size = 3, alpha = 0.8) +
   scale_color_gradient(low = "lightgrey", high = "red") + 
   theme_minimal() +
-  labs(title = "Sample PCA: Checking for Missing Value Bias",
+  labs(title = "PCA Superimposed w/ Missingness",
        x = "PC 1", y = "PC 2")
 
-prcomp(final_imputed_matrix)
+write.csv2(final_imputed_matrix, "R_Scripts/05_imputation/ImputedMatrix.csv")

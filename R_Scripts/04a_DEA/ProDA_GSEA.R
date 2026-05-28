@@ -153,6 +153,7 @@ plot_kegg_nes <- function(kegg_df, contrast_name, top_n = 10) {
           axis.text.y = element_text(size = 10))
   
   print(p)
+  ggsave(path = "R_Scripts/04a_DEA/output_DEA/proDA_GSEA/", filename = paste(contrast_name, "KEGG_NES_plot.png",sep = "_"), plot = p)
 }
 
 plot_kegg_nes(kegg_combined, "Cholestatic")

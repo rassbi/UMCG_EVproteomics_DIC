@@ -21,7 +21,7 @@ full_lookup <- gene_to_uniprot %>%
 # label: identifier string for titles and filenames (e.g. "Raw", "5var", "TRT")
 run_go_bp <- function(cluster_tbl, expr_matrix, output_dir, label) {
   
-  # CLEANUP: dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  dir.create("R_Scripts/06_enrichment/output_enrichment/GO_Clusters", recursive = TRUE, showWarnings = FALSE)
   
   # attach Entrez IDs to cluster assignments
   cluster_mapped <- cluster_tbl %>%
@@ -53,9 +53,6 @@ run_go_bp <- function(cluster_tbl, expr_matrix, output_dir, label) {
     
     if (nrow(as.data.frame(ego)) > 0) {
       go_results[[paste0("Cluster", k)]] <- ego
-      # CLEANUP: write.csv(as.data.frame(ego),
-                # CLEANUP: file.path(output_dir, paste0(label, "_Cluster", k, "_BP.csv")),
-                # CLEANUP: row.names = FALSE)
     }
   }
   
@@ -64,8 +61,8 @@ run_go_bp <- function(cluster_tbl, expr_matrix, output_dir, label) {
     n_terms <- nrow(as.data.frame(go_results[[clust_label]]))
     p <- dotplot(go_results[[clust_label]], showCategory = min(15, n_terms)) +
       ggtitle(paste(label, "-", clust_label, "- Biological Process"))
-    # CLEANUP: ggsave(file.path(output_dir, paste0(label, "_Dotplot_", clust_label, "_BP.png")),
-           # CLEANUP: p, width = 10, height = max(4, min(15, n_terms) * 0.35 + 2))
+      ggsave(file.path("R_Scripts/06_enrichment/output_enrichment/GO_Clusters/", paste0(label, "_Dotplot_", clust_label, "_BP.png")),
+           p, width = 10, height = max(4, min(15, n_terms) * 0.35 + 2))
   }
   
   # comparative dotplot: all clusters side by side
@@ -89,8 +86,8 @@ run_go_bp <- function(cluster_tbl, expr_matrix, output_dir, label) {
       p_compare <- dotplot(cc_bp, showCategory = 5) +
         ggtitle(paste(label, "- GO Biological Process - Cluster Comparison")) +
         theme(axis.text.x = element_text(angle = 45, hjust = 1))
-      # CLEANUP: ggsave(file.path(output_dir, paste0(label, "_Dotplot_Compare_BP.png")),
-             # CLEANUP: p_compare, width = 12, height = 10)
+        ggsave(file.path("R_Scripts/06_enrichment/output_enrichment/GO_Clusters/", paste0(label, "_Dotplot_Compare_BP.png")),
+        p_compare, width = 12, height = 10)
     }
   }
   

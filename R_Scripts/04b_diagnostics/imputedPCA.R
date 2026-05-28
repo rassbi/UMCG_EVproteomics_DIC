@@ -1,53 +1,22 @@
-# =============================================================================
-# PCA + Variance Partition Analysis on imputed matrix
-# Goal: visualize sample structure (PCA) and quantify per-protein variance
-#       attribution to experimental factors (VPA)
-# =============================================================================
-
 library(variancePartition)
 library(ggplot2)
 library(patchwork)
 
-# 1. Sanity checks
-# ------------------------------------------------------------------------------
-
+final_imputed_matrix <- read.csv2("R_Scripts/05_imputation/ImputedMatrix.csv", check.names = FALSE, row.names = 1)
+parsed <- read.csv2("R_Scripts/04a_DEA/output_DEA/parsedClass.csv", row.names = 1)
 print(sum(is.na(final_imputed_matrix)))
-
-
-n_affected <- sum(!complete.cases(final_imputed_matrix))
-cat("Proteins with residual NAs:", n_affected, 
-    "of", nrow(final_imputed_matrix),
-    sprintf("(%.1f%%)\n", 100 * n_affected / nrow(final_imputed_matrix)))
-
-
 final_imputed_matrix <- final_imputed_matrix[complete.cases(final_imputed_matrix), ]
-stopifnot(sum(is.na(final_imputed_matrix)) == 0)
 
 mat_imp <- as.matrix(final_imputed_matrix)
 
-# Align parsed metadata to matrix columns (critical for both PCA and VPA)
-parsed_aligned <- parsed[match(colnames(mat_imp), parsed$sampleID), ]
-stopifnot(all(colnames(mat_imp) == parsed_aligned$sampleID))
+parsed$Rat        <- factor(parsed$Rat)
+parsed$Technician <- factor(parsed$Technician)
+parsed$combined <- factor(parsed$combined)
+parsed$Class <- factor(parsed$Class)
+parsed$TreatmentGroup <- factor(parsed$TreatmentGroup)
+parsed$DrugGroup <- factor(parsed$DrugGroup)
+parsed$Condition <- factor(parsed$Condition)
 
-# Add Class if not already present
-if (!"Class" %in% colnames(parsed_aligned)) {
-  parsed_aligned <- parsed_aligned %>%
-    mutate(
-      Class = case_when(
-        DrugGroup %in% c("Drug01", "Drug02") ~ "Cholestatic",
-        DrugGroup %in% c("Drug03", "Drug04") ~ "Non-Cholestatic"
-      ),
-      Class = factor(Class, levels = c("Non-Cholestatic", "Cholestatic"))
-    )
-}
-parsed_aligned$Rat        <- factor(parsed_aligned$Rat)
-parsed_aligned$Technician <- factor(parsed_aligned$Technician)
-
-# =============================================================================
-# 2. PCA on imputed matrix
-# =============================================================================
-# prcomp expects samples as rows, features as columns -> transpose
-# scale. = TRUE puts proteins on comparable scales (recommended)
 pca <- prcomp(t(mat_imp), scale. = TRUE, center = TRUE)
 
 pc_var <- summary(pca)$importance[2, ] * 100  # % variance per PC
@@ -55,7 +24,7 @@ axis_lab_pc <- function(i) sprintf("PC%d (%.1f%%)", i, pc_var[i])
 
 pca_df <- as.data.frame(pca$x[, 1:4])
 pca_df$sampleID <- rownames(pca_df)
-pca_df <- pca_df %>% left_join(parsed_aligned, by = "sampleID")
+pca_df <- pca_df %>% left_join(parsed, by = "sampleID")
 
 plot_pca <- function(color_by, title_str) {
   ggplot(pca_df, aes(x = PC1, y = PC2, color = .data[[color_by]])) +
@@ -72,16 +41,7 @@ p_pca_tech  <- plot_pca("Technician", "PCA - Technician")
 p_pca_rat   <- plot_pca("Rat",        "PCA - Rat")
 
 pca_panel <- (p_pca_class | p_pca_cond) / (p_pca_drug | p_pca_tech)
-# CLEANUP: ggsave("PlotsProDA/PCA_panel_imputed.png", pca_panel, width = 12, height = 9, dpi = 300)
-# CLEANUP: ggsave("PlotsProDA/PCA_byRat_imputed.png", p_pca_rat, width = 7, height = 6, dpi = 300)
+dir.create("R_Scripts/04b_diagnostics/output_diagnostics/PCA", showWarnings = FALSE)
+ggsave("R_Scripts/04b_diagnostics/output_diagnostics/PCA/PCA_panel_imputed.png", pca_panel, width = 12, height = 9, dpi = 300)
+
 print(pca_panel)
-# Scree plot - how many PCs explain meaningful variance?
-scree_df <- data.frame(PC = seq_along(pc_var), Variance = pc_var)
-p_scree <- ggplot(scree_df[1:15, ], aes(x = PC, y = Variance)) +
-  geom_col(fill = "steelblue") +
-  geom_text(aes(label = sprintf("%.1f", Variance)), vjust = -0.4, size = 3) +
-  labs(x = "Principal Component", y = "% Variance explained",
-       title = "Scree plot - first 15 PCs") +
-  theme_minimal()
-# CLEANUP: ggsave("PlotsProDA/PCA_scree.png", p_scree, width = 8, height = 5, dpi = 300)
-print(p_scree)

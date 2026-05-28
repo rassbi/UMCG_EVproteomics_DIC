@@ -85,4 +85,3 @@ for (cond in c("Condition", "DrugGroup", "TreatmentGroup")) {
   print(p)
 }
 
-cat(sprintf("All plots saved to: %s/\n", output_dir))
