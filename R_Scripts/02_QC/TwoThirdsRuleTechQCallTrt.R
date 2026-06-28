@@ -1,7 +1,6 @@
 library(tidyverse)
 library(RColorBrewer)
 library(pheatmap)
-library(readxl)
 outputdir <- "R_Scripts/02_QC/output_QC"
 dir.create(outputdir, showWarnings = FALSE)
 
@@ -50,7 +49,9 @@ parsed <- parsed %>% # adding druggroup and condition, assigning rat 11 and 12 t
     Condition = factor(Condition, levels = c(
       "48h Control", "BA Control", "BA+CB", "BA+Drug", "BA+CB+Drug"
     )),
-    DrugGroup = factor(DrugGroup, levels = paste0("Drug", sprintf("%02d", 1:4))),
+    DrugGroup = factor(DrugGroup, 
+                       levels = c("Drug01", "Drug02", "Drug03", "Drug04"),
+                       labels = c("CP", "GB", "APAP", "TOL")),
     TreatmentGroup = paste0(Condition, "_", DrugGroup)
   )
 

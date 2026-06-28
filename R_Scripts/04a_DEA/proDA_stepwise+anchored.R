@@ -3,19 +3,20 @@ library(dplyr)
 library(readxl)
 library(stringr)
 library(clipr)
-
+library(proDA)
+library(ggVennDiagram)
 # import dataset (non normalized spectronaut output)
 output_dir <- "R_Scripts/04a_DEA/output_DEA/StepWise+AnchoredClassEffect"
 # data loading
 data <- readRDS("R_Scripts/04a_DEA/output_DEA/TechQCdata.rds")
 
 parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv", row.names = 1)
-parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("Drug04", "Drug01", "Drug02", "Drug03")) # Setting drug 4 as first level to use as reference level
+parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("APAP", "CP", "GB", "TOL")) # Setting drug 4 as first level to use as reference level
 
 # class identifier (cholestatic or noncholestatic)
 parsed$Class <- case_when(
-  parsed$DrugGroup %in% c("Drug01","Drug02") ~ "Chol",
-  parsed$DrugGroup %in% c("Drug03","Drug04") ~ "NonChol"
+  parsed$DrugGroup %in% c("CP","GB") ~ "Chol",
+  parsed$DrugGroup %in% c("APAP","TOL") ~ "NonChol"
 )
 
 parsed$combined <- factor(paste(parsed$Condition, parsed$Class, sep = "_"))
@@ -45,7 +46,7 @@ res_Drug_on_BACB_NonChol <- test_diff(DEA_stepwise, contrast = "`combinedBA+CB+D
 # interaction contrasts (class effect)
 # is BA addition different for each class (rat biology)
 res_INT_BA <- test_diff(DEA_stepwise, contrast = 
-                          "(`combinedBA+Drug_Chol` - `combinedBA Control_Chol`) - (`combinedBA+Drug_NonChol` - `combinedBA Control_NonChol`)")
+                          "(`combinedBA Control_Chol` - `combined48h Control_Chol`) - (`combinedBA Control_NonChol` - `combined48h Control_NonChol`)")
 
 # is CB addition different for each class (rat biology)
 res_INT_CB <- test_diff(DEA_stepwise, contrast = 
@@ -53,8 +54,12 @@ res_INT_CB <- test_diff(DEA_stepwise, contrast =
 
 
 # difference Cholestatic vs non-cholestatic effect on BA+CB (toxicology)
-res_INT_BACB <- test_diff(DEA_stepwise, contrast = 
+res_INT_BADrug <- test_diff(DEA_stepwise, contrast = 
                             "(`combinedBA+CB+Drug_Chol` - `combinedBA+CB_Chol`) - (`combinedBA+CB+Drug_NonChol` - `combinedBA+CB_NonChol`)")
+
+# difference Cholestatic vs non-cholestatic effect on BA Control (toxicology)
+res_INT_BACBDrug <- test_diff(DEA_stepwise, contrast = 
+                            "(`combinedBA+Drug_Chol` - `combinedBA Control_Chol`) - (`combinedBA+Drug_NonChol` - `combinedBA Control_NonChol`)")
 
 # differential effects vs 48h control (global effects)
 res_anc_BA_Chol         <- test_diff(DEA_stepwise, contrast = "`combinedBA Control_Chol` - `combined48h Control_Chol`")
@@ -79,8 +84,9 @@ sig_stepwise <- list(
   Drug_BACB_Chol     = get_sig(res_Drug_on_BACB_Chol),
   Drug_BACB_NonChol  = get_sig(res_Drug_on_BACB_NonChol),
   Interaction_BA     = get_sig(res_INT_BA),
-  Interaction_BACB   = get_sig(res_INT_BACB),
-  Interaction_CB     = get_sig(res_INT_CB)
+  Interaction_CB     = get_sig(res_INT_CB),
+  Interaction_BADrug = get_sig(res_INT_BADrug),
+  Interaction_BACBDrug = get_sig(res_INT_BACBDrug)
 )
 
 sig_anchored <- list(
@@ -153,7 +159,7 @@ stepwise_globalNC <- bind_rows(
 ratbiol <- bind_rows(
   res_INT_BA       %>% mutate(comparison = "BA Control (chol) vs BA Control (non-chol)"),
   res_INT_CB       %>% mutate(comparison = "BA+CB (chol) vs BA+CB (non-chol)"),
-  res_INT_BACB     %>% mutate(comparison = "BA+CB+Drug (chol) vs BA+CB+Drug (non-chol)")
+  res_INT_BACBDrug     %>% mutate(comparison = "BA+CB+Drug (chol) vs BA+CB+Drug (non-chol)")
 )
 
 volstepwiseC <- ggplot(stepwise_globalC, aes(x = diff, y = -log10(adj_pval))) +
@@ -200,3 +206,88 @@ ggsave(plot = volstepwiseNC, filename = file.path(output_dir, "Volcano_NonChol_S
 ggsave(plot = volINT, filename = file.path(output_dir, "Volcano_INT_Class.png"))
 
 write_clip(sig_stepwise$CB_NonChol)
+
+get_sig_counts <- function(res_df, contrast_name, pval_col="adj_pval", lfc_col="diff", p_thresh=0.05, lfc_thresh=0.58) {
+  
+  # count significant upregulated proteins
+  up_count <- sum(res_df[[pval_col]] < p_thresh & res_df[[lfc_col]] > lfc_thresh, na.rm = TRUE)
+  
+  # count significant downregulated proteins
+  down_count <- sum(res_df[[pval_col]] < p_thresh & res_df[[lfc_col]] < -lfc_thresh, na.rm = TRUE)
+  
+  # dataframe with all sig proteins
+  data.frame(
+    Contrast = contrast_name,
+    Direction = c("upregulated", "downregulated"),
+    Count = c(up_count, -down_count)
+  )
+}
+
+# list of all contrasts 
+proda_results_list <- list(
+  #chol
+  "BA addition effect (Chol)"                          = res_anc_BA_Chol,
+  "Global BA+CB+Drug effect (Chol)"                    = res_anc_BACBDrug_Chol,
+  "Isolated CB addition effect (Chol)"                 = res_CB_Chol,
+  "Isolated drug addition effect (BA+Drug_Chol)"       = res_Drug_on_BA_Chol,
+  "Isolated drug addition effect (BA+CB+Drug_Chol)"    = res_Drug_on_BACB_Chol,
+  # nonchol
+  "BA addition effect (NonChol)"                       = res_anc_BA_NonChol,
+  "Global BA+CB+Drug effect (NonChol)"                 = res_anc_BACBDrug_NonChol,
+  "Isolated CB addition effect (NonChol)"              = res_CB_NonChol,
+  "Isolated drug addition effect (BA+Drug_NonChol)"    = res_Drug_on_BA_NonChol,
+  "Isolated drug addition effect (BA+CB+Drug_NonChol)" = res_Drug_on_BACB_NonChol,
+  
+  # interactions
+  "BA addition in Chol vs NonChol"   = res_INT_BA,
+  "CB addition in Chol vs NonChol"   = res_INT_CB,
+  "Drug addition to BA in Chol vs NonChol" = res_INT_BADrug,
+  "Drug addition to BA+CB in Chol vs NonChol" = res_INT_BACBDrug
+
+  )
+
+
+# use lists to find sig proteins from contrasts
+plot_data_list <- lapply(names(proda_results_list), function(c_name) {
+  
+  # get dataframe from list
+  res_df <- proda_results_list[[c_name]]
+  
+  # execute count function
+  get_sig_counts(res_df, contrast_name = c_name, pval_col="adj_pval", lfc_col="diff")
+})
+
+# combine all metrics into final dataframe
+final_plot_data <- bind_rows(plot_data_list)
+
+# keeping order as set in list obj
+final_plot_data$Contrast <- factor(final_plot_data$Contrast, levels = rev(unique(final_plot_data$Contrast)))
+
+# plotting
+proda_barplot <- ggplot(final_plot_data, aes(x = Contrast, y = Count, fill = Direction)) +
+  geom_bar(stat = "identity", color = "black", linewidth = 0.3) +
+  scale_fill_manual(values = c("upregulated" = "#E41A1C", "downregulated" = "#377EB8")) +
+  geom_hline(yintercept = 0, color = "black", linewidth = 0.8) +
+  coord_flip() + 
+  labs(
+    title = "Significant Differential Proteins per Contrast (proDA)",
+    subtitle = "Threshold: FDR < 0.05, |log2FC| > 0.58",
+    x = "Experimental Contrasts",
+    y = "Protein Count",
+    fill = "Regulation"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    axis.text.y = element_text(size = 10, face = "bold"),
+    axis.text.x = element_text(size = 10),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+
+print(proda_barplot)
+
+# saving lists to clipboard (for shinyGO)
+write_clip(sig_stepwise$CB_Chol)
+write_clip(sig_anchored$BACBDrug_Chol)
+write_clip(sig_anchored$BA_NonChol)

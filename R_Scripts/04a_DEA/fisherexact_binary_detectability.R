@@ -4,19 +4,19 @@ library(dplyr)
 library("ggVennDiagram")
 output_dir <- "R_Scripts/04a_DEA/output_DEA/FisherExact_Detectability"
 
-#import VSN normalised data & apply protein filter
+#import normalised data & apply protein filter
 data <- readRDS("R_Scripts/01_import/output_import/TidyNorm.rds")
 proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
 data <- data[rownames(data) %in% proteins_pass, ]
 saveRDS(data, file = "R_Scripts/04a_DEA/output_DEA/TechQCdata.rds")
 #import parsed
 parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv", row.names = 1)
-parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("Drug04", "Drug01", "Drug02", "Drug03")) # Setting drug 4 as first level to use as reference level
+parsed$DrugGroup <- factor(parsed$DrugGroup, levels = c("APAP", "CP", "GB", "TOL")) # Setting drug 4 as first level to use as reference level
 
 # class identifier (cholestatic or noncholestatic)
 parsed$Class <- case_when(
-  parsed$DrugGroup %in% c("Drug01","Drug02") ~ "Chol",
-  parsed$DrugGroup %in% c("Drug03","Drug04") ~ "NonChol"
+  parsed$DrugGroup %in% c("CP","GB") ~ "Chol",
+  parsed$DrugGroup %in% c("APAP","TOL") ~ "NonChol"
 )
 
 parsed$combined <- factor(paste(parsed$Condition, parsed$Class, sep = "_"))
@@ -125,4 +125,23 @@ FISHsig <- list(sig_filtered %>% filter(contrast == "BACBDrug_Chol_vs_NonChol", 
 names(FISHsig) <- c("BACBDrug", "BADrug")
 saveRDS(FISHsig, "R_Scripts/04a_DEA/output_DEA/FisherExact_Detectability/FISHER_SigList.rds")
 
-print(ggVennDiagram(FISHsig))
+library(ggvenn)
+
+venn_plot_alt <- ggvenn(
+  FISHsig, 
+  fill_color = c("#0073C2FF", "#EFC000FF", "#868686FF", "#CD534CFF"), # Mooie publicatiekleuren
+  stroke_size = 0.5,     # Dikte van de lijnen
+  set_name_size = 5,     # Grootte van de tekst (titels)
+  text_size = 4          # Grootte van de getallen in de cirkels
+) +
+  ggtitle("Protein Overlap: Fisher's Exact") +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold"))
+
+prot1 <- FISHsig[["BACBDrug"]]   
+prot2 <- FISHsig[["BADrug"]]   
+
+
+overlap_proteins <- intersect(prot1, prot2)
+unique_BACBDrug  <- setdiff(prot1, prot2)
+unique_BADrug    <- setdiff(prot2, prot1)
+

@@ -9,7 +9,7 @@ library(circlize)
 # 0. Setup - align metadata to matrix, build factors
 # =============================================================================
 
-IMP_mat <- as.matrix(final_imputed_matrix)
+IMP_mat <- read.csv("/Users/shoresh/Documents/ProteomicsDATA/R_Scripts/05_imputation/NAguideR_minimum.csv")
 parsed_imp <- parsed[match(colnames(IMP_mat), parsed$sampleID), ]
 stopifnot(all(colnames(IMP_mat) == parsed_imp$sampleID))
 

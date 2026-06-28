@@ -1,17 +1,11 @@
-library(readxl)
 library(tidyverse)
-library(vsn)
-output_dir <- "R_Scripts/04b_diagnostics/output_diagnostics/missingness"
+output_dir <- "R_Scripts/02_QC/output_QC/missingness"
 
 
 # importing data
 # import (meta)data 
-data <- read.csv2(
-  "R_Scripts/03_normalization/output_norm/VSNormalisedData.csv",
-  row.names = 1,
-  check.names = FALSE
-)
-
+data <- readRDS("R_Scripts/01_import/output_import/TidyNorm.rds")
+proteins_pass <- readLines("R_Scripts/02_QC/output_QC/TechQC/genes_pass_twothirds_original.txt")
 parsed <- read.csv2("R_Scripts/02_QC/output_QC/TechQC/IDparsedTable.csv")
 
 proteins_pass <- readLines(
